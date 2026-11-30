@@ -1,0 +1,15 @@
+import SceneLoader from "@/components/scene/SceneLoader";
+
+// Server Component — 글자(제목)는 서버에서 렌더, 3D 장면만 client 잎사귀(SceneLoader)
+export default function Home(): React.ReactNode {
+  return (
+    <main className="sky-fallback relative h-dvh w-full overflow-hidden">
+      <SceneLoader />
+
+      <header className="pointer-events-none absolute inset-x-0 top-0 px-6 pt-[max(env(safe-area-inset-top),1.5rem)] text-center">
+        <h1 className="text-3xl font-bold tracking-tight drop-shadow">같이해</h1>
+        <p className="mt-1 text-sm text-sub">새해 소원 등불 날리기 · 같이 해맞이</p>
+      </header>
+    </main>
+  );
+}

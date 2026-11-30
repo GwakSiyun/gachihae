@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+/* 디자인 토큰 — 겨울 새벽 (임시값, 장면 성능 확인 후 확정) */
+@theme {
+  --color-night: #0b1530;
+  --color-dusk: #2a3466;
+  --color-dawn: #f08a4b;
+  --color-ink: #f4f1ea;
+  --color-sub: #b9bfd6;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard",
+    "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
+
+html {
+  background: var(--color-night);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  /* 폰에서 장면 위 스크롤·당겨서 새로고침 방지 (한 화면짜리 사이트) */
+  overscroll-behavior: none;
+}
+
+/* 3D가 뜨기 전·WebGL이 안 될 때 보이는 하늘 — 장면 색과 맞춘 CSS 그라데이션 */
+.sky-fallback {
+  background: linear-gradient(
+    to bottom,
+    #0b1530 0%,
+    #1c2552 45%,
+    #4a3b6b 68%,
+    #c8694a 86%,
+    #f08a4b 100%
+  );
+}
+
+@layer base {
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  :disabled {
+    cursor: not-allowed;
+  }
+}
