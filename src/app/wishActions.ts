@@ -2,12 +2,12 @@
 
 import { randomInt } from "node:crypto";
 import { updateTag } from "next/cache";
-import { getClientIds, hasHashSecret } from "@/lib/wishes/identity";
-import { REJECT_MESSAGES, checkWish } from "@/lib/wishes/moderation";
+import { getClientIds, hasHashSecret, readClientHash } from "@/lib/wishes/identity";
+import { NICKNAME_REJECT_MESSAGES, REJECT_MESSAGES, checkNickname, checkWish } from "@/lib/wishes/moderation";
 import { pickNickname } from "@/lib/wishes/nickname";
-import { countRecentWishes, hasWishesDb, insertWish, reportWish } from "@/lib/wishes/repository";
-import { WISHES_CACHE_TAG, rateLimitMessage } from "@/lib/wishes/rules";
-import type { PublicWish } from "@/lib/wishes/types";
+import { countRecentWishes, hasWishesDb, insertWish, listMyWishes, reportWish } from "@/lib/wishes/repository";
+import { WISHES_CACHE_TAG, rateLimitMessage, toLanternColor, toLanternPlace } from "@/lib/wishes/rules";
+import type { MyWish, PublicWish } from "@/lib/wishes/types";
 import { KNOWN_SOURCES } from "@/lib/source";
 
 /**
@@ -37,16 +37,33 @@ function cryptoRandom(): number {
   return randomInt(0, 1_000_000) / 1_000_000;
 }
 
+/**
+ * 폼 칸: message(필수) · color · place(sky|river) · visibility("private"이면 비공개) · nickname(비우면 서버가 랜덤) · source · website(봇 막기)
+ */
 export async function sendWishAction(_prev: SendWishState, formData: FormData): Promise<SendWishState> {
   const checked = checkWish(field(formData, "message"));
   if (!checked.ok) return { status: "error", message: REJECT_MESSAGES[checked.reason] };
+
+  const color = toLanternColor(field(formData, "color"));
+  if (!color) return { status: "error", message: "등불 색을 골라 주세요." };
+  const place = toLanternPlace(field(formData, "place") || "sky");
+  if (!place) return { status: "error", message: "날리기 또는 띄우기를 골라 주세요." };
+  const isPublic = field(formData, "visibility") !== "private";
+
+  const rawNickname = field(formData, "nickname").trim();
+  let nickname = pickNickname(cryptoRandom);
+  if (rawNickname) {
+    const nick = checkNickname(rawNickname);
+    if (!nick.ok) return { status: "error", message: NICKNAME_REJECT_MESSAGES[nick.reason] };
+    nickname = nick.nickname;
+  }
 
   // 봇 막기: 사람 눈에 안 보이는 칸이 채워졌으면 저장하지 않는다.
   // ⚠️ 봇이 눈치채지 못하게 실패라고 하지 않고 "날린 것처럼" 답한다 — 이 등불은 DB에 없고 그 화면에만 잠깐 보인다.
   if (field(formData, "website")) {
     return {
       status: "sent",
-      wish: { id: -1, message: checked.message, nickname: "", createdAt: new Date().toISOString() },
+      wish: { id: -1, message: isPublic ? checked.message : null, nickname, color, place, createdAt: new Date().toISOString() },
     };
   }
 
@@ -59,13 +76,17 @@ export async function sendWishAction(_prev: SendWishState, formData: FormData): 
 
     const wish = await insertWish({
       message: checked.message,
-      nickname: pickNickname(cryptoRandom),
+      nickname,
+      color,
+      place,
+      isPublic,
       clientHash: ids.clientHash,
       ipHash: ids.ipHash,
       source: toSource(field(formData, "source")),
     });
     updateTag(WISHES_CACHE_TAG);
-    return { status: "sent", wish };
+    // 쓴 사람 화면이라도 모양은 다른 사람과 같게 (비공개면 글은 "내 소원"에서 본다)
+    return { status: "sent", wish: isPublic ? wish : { ...wish, message: null } };
   } catch {
     return { status: "error", message: "등불을 날리지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
@@ -73,6 +94,7 @@ export async function sendWishAction(_prev: SendWishState, formData: FormData): 
 
 export type ReportWishResult = { status: "reported" } | { status: "error"; message: string };
 
+/** 공개 소원만 신고 가능 (비공개는 글이 안 보여서 신고 대상 아님 — 화면에선 숨기기만) */
 export async function reportWishAction(wishId: number): Promise<ReportWishResult> {
   if (!Number.isSafeInteger(wishId) || wishId <= 0) return { status: "error", message: "신고할 소원을 찾지 못했어요." };
   if (!hasWishesDb() || !hasHashSecret()) return { status: "error", message: "지금은 신고를 받을 수 없어요. 잠시 후 다시 시도해 주세요." };
@@ -86,5 +108,22 @@ export async function reportWishAction(wishId: number): Promise<ReportWishResult
     return { status: "reported" };
   } catch {
     return { status: "error", message: "신고하지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+}
+
+export type MyWishesResult = { status: "ok"; wishes: MyWish[] } | { status: "error"; message: string };
+
+/**
+ * 내 소원 (왼쪽 위). 쿠키가 있어야 해서 캐시된 페이지가 아니라 이 액션으로 읽는다.
+ * 쿠키가 없으면 쓴 소원이 없는 것이므로 빈 목록 (가짜로 채우지 않음).
+ */
+export async function getMyWishesAction(): Promise<MyWishesResult> {
+  if (!hasWishesDb() || !hasHashSecret()) return { status: "error", message: "지금은 내 소원을 불러올 수 없어요." };
+  try {
+    const clientHash = await readClientHash();
+    if (!clientHash) return { status: "ok", wishes: [] };
+    return { status: "ok", wishes: await listMyWishes(clientHash) };
+  } catch {
+    return { status: "error", message: "내 소원을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 }

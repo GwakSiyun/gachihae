@@ -5,7 +5,10 @@
 create table if not exists wishes (
   id            bigint      generated always as identity primary key,
   message       text        not null check (char_length(message) between 1 and 40),
-  nickname      text        not null check (char_length(nickname) between 1 and 20),  -- 서버가 랜덤 생성("포근한 눈송이"), 사용자 입력 아님
+  nickname      text        not null check (char_length(nickname) between 2 and 10),  -- 랜덤 생성("포근한 눈송이") 또는 사용자가 고친 값(서버가 검사)
+  color         text        not null default 'orange' check (color in ('orange', 'pink', 'yellow', 'sky', 'green')),  -- 등불 색
+  place         text        not null default 'sky' check (place in ('sky', 'river')),  -- sky = 날리기(하늘), river = 띄우기(강)
+  is_public     boolean     not null default true,  -- false = 등불은 모두에게 보이지만 글은 쓴 사람만 볼 수 있음
   room          text        not null default 'hill-01',                                 -- v5 방 나누기 대비 (해맞이 언덕 01, 02…)
   client_hash   text        not null,   -- 같은 사람 판별: HMAC(익명 쿠키 id, 서버 비밀값). 원본 값 저장 X
   ip_hash       text        not null,   -- 같은 IP 판별: HMAC(IP, 서버 비밀값). 원본 IP 저장 X
@@ -18,9 +21,9 @@ create table if not exists wishes (
   constraint wishes_hidden_pair check ((hidden_reason is null) = (hidden_at is null))
 );
 
--- 하늘에 띄울 최근 공개 소원 N개
-create index if not exists wishes_visible_recent_idx on wishes (room, created_at desc) where hidden_at is null;
--- 도배 제한 (최근 몇 초·몇 시간 안에 몇 개 날렸는지)
+-- 하늘·강에 띄울 최근 등불 N개 (숨김 안 된 것)
+create index if not exists wishes_visible_recent_idx on wishes (room, place, created_at desc) where hidden_at is null;
+-- 도배 제한 (최근 몇 초·몇 시간 안에 몇 개 날렸는지) + 내 소원 목록
 create index if not exists wishes_client_recent_idx on wishes (client_hash, created_at desc);
 create index if not exists wishes_ip_recent_idx on wishes (ip_hash, created_at desc);
 

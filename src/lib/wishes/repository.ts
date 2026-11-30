@@ -2,8 +2,18 @@ import "server-only";
 
 import { neon } from "@neondatabase/serverless";
 import { cacheLife, cacheTag } from "next/cache";
-import { AUTO_HIDE_REPORTS, DEFAULT_ROOM, VISIBLE_WISH_LIMIT, WISHES_CACHE_TAG, type RecentCounts } from "./rules";
-import type { PublicWish } from "./types";
+import {
+  AUTO_HIDE_REPORTS,
+  DEFAULT_ROOM,
+  VISIBLE_WISH_LIMIT,
+  WISHES_CACHE_TAG,
+  toLanternColor,
+  toLanternPlace,
+  type LanternColor,
+  type LanternPlace,
+  type RecentCounts,
+} from "./rules";
+import type { MyWish, PublicWish } from "./types";
 
 /**
  * 소원 저장소 — 소원 전용 Neon 프로젝트 (WISHES_DATABASE_URL, 서버 전용). 테이블 정의는 db/wishes.sql.
@@ -22,9 +32,17 @@ function db(): ReturnType<typeof neon> {
 
 interface WishRow {
   id: string; // bigint 는 문자열로 온다
-  message: string;
+  message: string | null;
   nickname: string;
+  color: string;
+  place: string;
   created_at: string | Date;
+}
+
+interface MyWishRow extends WishRow {
+  message: string;
+  is_public: boolean;
+  hidden: boolean;
 }
 
 function toPublicWish(row: WishRow): PublicWish {
@@ -32,27 +50,48 @@ function toPublicWish(row: WishRow): PublicWish {
     id: Number(row.id),
     message: row.message,
     nickname: row.nickname,
+    // DB check 제약으로 목록 밖 값은 들어올 수 없지만, 타입을 좁히려고 한 번 더 확인
+    color: toLanternColor(row.color) ?? "orange",
+    place: toLanternPlace(row.place) ?? "sky",
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
 
+function toMyWish(row: MyWishRow): MyWish {
+  const base = toPublicWish(row);
+  return { ...base, message: row.message, isPublic: row.is_public, hidden: row.hidden };
+}
+
 /**
- * 하늘에 띄울 최근 공개 소원. 1분 단위로 캐시하고, 새 소원·신고 숨김 때 태그로 바로 비운다.
+ * 하늘(또는 강)에 띄울 최근 등불. 1분 단위로 캐시하고, 새 소원·신고 숨김 때 태그로 바로 비운다.
+ * 비공개 소원도 등불은 보이지만 글은 SQL 단계에서 null 로 바꿔서, 서버 밖으로 아예 나가지 않는다.
  * DB 연결이 없으면(로컬·미설정) 빈 목록 — 화면은 "아직 등불이 없어요"로 처리하고 가짜 소원은 만들지 않는다.
  */
-export async function listVisibleWishes(room: string = DEFAULT_ROOM): Promise<PublicWish[]> {
+export async function listVisibleWishes(place: LanternPlace = "sky", room: string = DEFAULT_ROOM): Promise<PublicWish[]> {
   "use cache";
   cacheLife("minutes");
   cacheTag(WISHES_CACHE_TAG);
   if (!hasWishesDb()) return [];
   const rows = (await db()`
-    select id, message, nickname, created_at
+    select id, case when is_public then message else null end as message, nickname, color, place, created_at
     from wishes
-    where room = ${room} and hidden_at is null
+    where room = ${room} and place = ${place} and hidden_at is null
     order by created_at desc
     limit ${VISIBLE_WISH_LIMIT}
   `) as WishRow[];
   return rows.map(toPublicWish);
+}
+
+/** 같은 익명 쿠키로 쓴 소원 (최근 50개). 쿠키가 바뀌면 예전 소원은 찾을 수 없다 — 로그인 없는 구조의 한계 */
+export async function listMyWishes(clientHash: string): Promise<MyWish[]> {
+  const rows = (await db()`
+    select id, message, nickname, color, place, is_public, hidden_at is not null as hidden, created_at
+    from wishes
+    where client_hash = ${clientHash}
+    order by created_at desc
+    limit ${VISIBLE_WISH_LIMIT}
+  `) as MyWishRow[];
+  return rows.map(toMyWish);
 }
 
 export async function countRecentWishes(clientHash: string, ipHash: string): Promise<RecentCounts> {
@@ -76,6 +115,9 @@ export async function countRecentWishes(clientHash: string, ipHash: string): Pro
 export interface NewWish {
   message: string;
   nickname: string;
+  color: LanternColor;
+  place: LanternPlace;
+  isPublic: boolean;
   clientHash: string;
   ipHash: string;
   source: string;
@@ -83,9 +125,10 @@ export interface NewWish {
 
 export async function insertWish(input: NewWish): Promise<PublicWish> {
   const rows = (await db()`
-    insert into wishes (message, nickname, room, client_hash, ip_hash, source)
-    values (${input.message}, ${input.nickname}, ${DEFAULT_ROOM}, ${input.clientHash}, ${input.ipHash}, ${input.source})
-    returning id, message, nickname, created_at
+    insert into wishes (message, nickname, color, place, is_public, room, client_hash, ip_hash, source)
+    values (${input.message}, ${input.nickname}, ${input.color}, ${input.place}, ${input.isPublic},
+            ${DEFAULT_ROOM}, ${input.clientHash}, ${input.ipHash}, ${input.source})
+    returning id, message, nickname, color, place, created_at
   `) as WishRow[];
   const row = rows[0];
   if (!row) throw new Error("소원 저장 결과가 비었어요.");
@@ -95,13 +138,14 @@ export async function insertWish(input: NewWish): Promise<PublicWish> {
 export type ReportResult = "reported" | "already_reported" | "not_found";
 
 /**
- * 신고 한 번에 처리: 같은 사람 중복 신고는 기본키로 무시 → 새 신고일 때만 수를 올리고,
+ * 신고 한 번에 처리: 비공개 소원은 글이 안 보이므로 신고 대상이 아니다(숨기기만 가능).
+ * 같은 사람 중복 신고는 기본키로 무시 → 새 신고일 때만 수를 올리고,
  * 서로 다른 사람 AUTO_HIDE_REPORTS 명이 되면 그 자리에서 숨김(공개 중이던 소원만).
  */
 export async function reportWish(wishId: number, reporterHash: string): Promise<{ result: ReportResult; hidden: boolean }> {
   const rows = (await db()`
     with target as (
-      select id from wishes where id = ${wishId}
+      select id from wishes where id = ${wishId} and is_public
     ),
     inserted as (
       insert into wish_reports (wish_id, reporter_hash)
