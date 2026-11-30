@@ -7,8 +7,8 @@ export default function Home(): React.ReactNode {
       <SceneLoader />
 
       <header className="pointer-events-none absolute inset-x-0 top-0 px-6 pt-[max(env(safe-area-inset-top),1.5rem)] text-center">
-        <h1 className="text-3xl font-bold tracking-tight drop-shadow">같이해</h1>
-        <p className="mt-1 text-sm text-sub">새해 소원 등불 날리기 · 같이 해맞이</p>
+        <h1 className="text-3xl font-bold tracking-tight drop-shadow">같이해맞이</h1>
+        <p className="mt-1 text-sm text-sub">새해 소원 등불 날리기 · 온라인 해맞이</p>
       </header>
     </main>
   );
