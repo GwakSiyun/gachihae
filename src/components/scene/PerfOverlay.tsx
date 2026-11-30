@@ -12,10 +12,9 @@ export interface PerfOverlayHandle {
 
 interface PerfOverlayProps {
   ref: Ref<PerfOverlayHandle>;
-  lowEnd: boolean;
 }
 
-export default function PerfOverlay({ ref, lowEnd }: PerfOverlayProps): React.ReactNode {
+export default function PerfOverlay({ ref }: PerfOverlayProps): React.ReactNode {
   const textRef = useRef<HTMLPreElement>(null);
   useImperativeHandle(ref, (): PerfOverlayHandle => ({
     update: (text: string): void => {
@@ -26,19 +25,25 @@ export default function PerfOverlay({ ref, lowEnd }: PerfOverlayProps): React.Re
   return (
     <div className="pointer-events-none absolute bottom-[max(env(safe-area-inset-bottom),0.75rem)] left-3 rounded-md bg-black/60 px-2 py-1 font-mono text-[11px] leading-snug text-white">
       <pre ref={textRef}>측정 중…</pre>
-      <p className="opacity-70">저사양 모드: {lowEnd ? "켜짐" : "꺼짐"}</p>
     </div>
   );
 }
 
+/** 화질 자동 조정 결과 — AdaptiveDpr 가 쓰고 PerfProbe 가 읽는다 */
+export interface QualityStatus {
+  averageFps: number | null; // null = 아직 측정 중
+  lowered: boolean;
+}
+
 interface PerfProbeProps {
   target: RefObject<PerfOverlayHandle | null>;
+  quality: RefObject<QualityStatus>;
 }
 
 const SAMPLE_SECONDS = 0.5;
 
 /** Canvas 안에서 프레임을 세서 PerfOverlay 로 넘김 */
-export function PerfProbe({ target }: PerfProbeProps): null {
+export function PerfProbe({ target, quality }: PerfProbeProps): null {
   const gl = useThree((s) => s.gl);
   const frames = useRef<number>(0);
   const elapsed = useRef<number>(0);
@@ -53,12 +58,19 @@ export function PerfProbe({ target }: PerfProbeProps): null {
     if (performance.now() > 3000) minFps.current = Math.min(minFps.current, fps);
     const info = gl.info.render;
     const minText = Number.isFinite(minFps.current) ? minFps.current.toFixed(0) : "-";
+    const q = quality.current;
+    const qualityText =
+      q.averageFps === null
+        ? "자동 화질: 측정 중"
+        : `자동 화질: 평균 ${q.averageFps.toFixed(0)} → ${q.lowered ? "해상도 낮춤" : "유지"}`;
     target.current?.update(
       [
         `FPS ${fps.toFixed(0)} (최저 ${minText})`,
         `DPR ${gl.getPixelRatio().toFixed(2)} / 기기 ${window.devicePixelRatio}`,
         `삼각형 ${info.triangles} · draw ${info.calls}`,
         `화면 ${window.innerWidth}×${window.innerHeight}`,
+        qualityText,
+        `코어(기기 보고값) ${navigator.hardwareConcurrency ?? "-"}`,
       ].join("\n"),
     );
     frames.current = 0;
