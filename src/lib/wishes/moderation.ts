@@ -2,7 +2,7 @@
 // 순서: 정리(normalize) → 길이 → 개인정보 패턴 → 금지어
 
 import { ALLOWED_WORDS, BANNED_WORDS } from "./bannedWords";
-import { MAX_WISH_LENGTH } from "./rules";
+import { MAX_WISH_LENGTH, NICKNAME_MAX_LENGTH, NICKNAME_MIN_LENGTH } from "./rules";
 
 export type WishRejectReason = "empty" | "too_long" | "personal_info" | "banned";
 
@@ -61,4 +61,24 @@ export function checkWish(raw: string): WishCheck {
   if (hasPersonalInfo(message)) return { ok: false, reason: "personal_info" };
   if (hasBannedWord(message)) return { ok: false, reason: "banned" };
   return { ok: true, message };
+}
+
+// 닉네임 — 사용자가 고칠 수 있으므로 소원과 같은 검사(개인정보·금지어) + 2~10자
+export type NicknameRejectReason = "length" | "personal_info" | "banned";
+
+export type NicknameCheck = { ok: true; nickname: string } | { ok: false; reason: NicknameRejectReason };
+
+export const NICKNAME_REJECT_MESSAGES: Record<NicknameRejectReason, string> = {
+  length: `닉네임은 ${NICKNAME_MIN_LENGTH}~${NICKNAME_MAX_LENGTH}자로 적어 주세요.`,
+  personal_info: "닉네임에 개인정보(번호·이메일·계정·링크)는 쓸 수 없어요.",
+  banned: "다른 사람도 보는 이름이에요. 고운 말로 지어 주세요.",
+};
+
+export function checkNickname(raw: string): NicknameCheck {
+  const nickname = normalizeWish(raw);
+  const length = visibleLength(nickname);
+  if (length < NICKNAME_MIN_LENGTH || length > NICKNAME_MAX_LENGTH) return { ok: false, reason: "length" };
+  if (hasPersonalInfo(nickname)) return { ok: false, reason: "personal_info" };
+  if (hasBannedWord(nickname)) return { ok: false, reason: "banned" };
+  return { ok: true, nickname };
 }

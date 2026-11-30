@@ -34,6 +34,12 @@ function clientIp(forwardedFor: string | null, realIp: string | null): string {
   return first || realIp?.trim() || "unknown";
 }
 
+/** 쿠키를 새로 만들지 않고 읽기만 — 내 소원 조회용. 쿠키가 없으면 쓴 소원도 없다 */
+export async function readClientHash(): Promise<string | null> {
+  const anonId = (await cookies()).get(COOKIE_NAME)?.value;
+  return anonId ? hmac("client", anonId) : null;
+}
+
 /** Server Action 안에서만 부른다 (쿠키를 새로 줄 수 있는 곳) */
 export async function getClientIds(): Promise<ClientIds> {
   const cookieStore = await cookies();
