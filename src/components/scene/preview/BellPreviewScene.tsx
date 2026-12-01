@@ -8,8 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import PerfOverlay, { PerfProbe, type PerfOverlayHandle } from "../PerfOverlay";
 import { startDpr } from "../quality";
-import BellPavilion from "../village/BellPavilion";
-import Signpost from "../village/Signpost";
+import BosingakPlace from "../village/BosingakPlace";
 
 const TARGET: readonly [number, number, number] = [0, 2.8, 0];
 const RADIUS = 16;
@@ -80,10 +79,7 @@ export default function BellPreviewScene(): React.ReactNode {
           <cylinderGeometry args={[26, 26, 0.1, 24]} />
           <meshLambertMaterial color="#e6e0f7" />
         </mesh>
-        <BellPavilion />
-        {/* 계단 앞 왼쪽 석등(x -2.4) 바로 옆 팻말 — 기둥은 판 가운데, 판 오른쪽 끝이 석등과 약 0.4m 떨어져 가리지 않음.
-            아직 열리지 않은 곳이라 "곧 열려요" (없는 기능을 있는 척하지 않음) */}
-        <Signpost title="보신각 종" sub="곧 열려요" position={[-3.7, 0, 6.3]} rotationY={0.3} />
+        <BosingakPlace />
         <DragControls />
         {/* 미리보기는 화질 자동 조정을 안 하므로 quality 를 넘기지 않음 → "자동 화질" 줄 없음 */}
         {debug && <PerfProbe target={overlay} />}

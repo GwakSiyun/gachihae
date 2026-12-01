@@ -2,8 +2,8 @@
 // 방향: -z 가 북쪽(해 뜨는 쪽 능선), 카메라는 +z 쪽에서 마을을 비스듬히 내려다본다.
 // 장소(보신각·소원등 광장 등) 배치는 다음 PR들에서 이 바닥 위에 하나씩 올린다.
 
-/** 마을 가운데 돌 광장 (x, z) · 반지름 */
-export const PLAZA = { center: [0, -5] as const, radius: 3.4 };
+/** 돌 광장 (x, z) · 반지름 — 콘셉트 이미지처럼 카메라 쪽 맨 앞 가운데, 넓게 (v2 캐릭터가 서는 곳) */
+export const PLAZA = { center: [0, 2] as const, radius: 5 };
 
 /** 이 반경까지는 바닥이 평평 (건물·길이 언덕에 묻히지 않게) */
 export const FLAT_RADIUS = 20;
