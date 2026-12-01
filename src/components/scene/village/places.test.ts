@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FLAT_RADIUS, PLAZA, groundHeight } from "./ground";
-import { BELL_PLACE, BELL_TERRACE, RESERVED_SPOTS, SKY_DECK, STEP, bellTerraceStairsBottom, deckPath, deckStairsLength, stepsFor, bellPath, deckEntranceAngle, deckEntranceLanterns, deckFencePosts, pathBetween } from "./places";
+import { BELL_PLACE, BELL_TERRACE, RESERVED_SPOTS, SKY_DECK, STEP, bellTerraceStairsBottom, deckPath, deckStairsLength, stepsFor, bellPath, deckEntranceAngle, deckEntranceLanterns, deckFencePosts, deckFenceRails, pathBetween } from "./places";
 
 describe("소원등 광장 배치", () => {
   it("평평한 마을 안, 가운데 광장과 겹치지 않음", () => {
@@ -148,5 +148,28 @@ describe("축대·계단", () => {
     const a = deckEntranceAngle();
     expect(Math.cos(a)).toBeLessThan(0); // -x 쪽
     expect(Math.sin(a)).toBeGreaterThan(0); // +z(앞) 쪽
+  });
+});
+
+describe("소원등 광장 울타리 가로대", () => {
+  const posts = deckFencePosts(18, 0.45);
+  const rails = deckFenceRails(posts);
+
+  it("기둥 사이마다 하나씩, 입구 틈 하나만 비움 (가로대 = 기둥 수 - 1)", () => {
+    expect(rails).toHaveLength(posts.length - 1);
+  });
+
+  it("가로대 길이는 모두 이웃 기둥 간격과 같음 (입구를 가로지르는 긴 가로대 없음)", () => {
+    const first = rails[0]?.length ?? 0;
+    for (const r of rails) expect(r.length).toBeCloseTo(first);
+  });
+
+  it("어떤 가로대도 입구 방향을 지나지 않음", () => {
+    const entrance = deckEntranceAngle();
+    for (const r of rails) {
+      const a = Math.atan2(r.center[1] - SKY_DECK.center[1], r.center[0] - SKY_DECK.center[0]);
+      const diff = Math.abs(Math.atan2(Math.sin(a - entrance), Math.cos(a - entrance)));
+      expect(diff).toBeGreaterThan(0.45);
+    }
   });
 });
