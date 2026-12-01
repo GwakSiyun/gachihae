@@ -2,13 +2,14 @@
 
 // 보신각 비교용 미리보기 — 콘셉트 이미지와 비슷한 높이·각도에서 시작해, 손(드래그)으로 직접 돌려 본다.
 // (예전엔 카메라가 혼자 천천히 돌아서 보고 싶은 각도까지 기다려야 했다)
-// 마을 전체가 아니라 보신각 모델 하나만 확인하는 용도 (/preview/bell, 검색 제외)
+// 마을 전체가 아니라 보신각 모델과 팻말만 확인하는 용도 (/preview/bell, 검색 제외)
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import PerfOverlay, { PerfProbe, type PerfOverlayHandle, type QualityStatus } from "../PerfOverlay";
 import { startDpr } from "../quality";
 import BellPavilion from "../village/BellPavilion";
+import Signpost from "../village/Signpost";
 
 const TARGET: readonly [number, number, number] = [0, 2.8, 0];
 const RADIUS = 16;
@@ -81,6 +82,9 @@ export default function BellPreviewScene(): React.ReactNode {
           <meshLambertMaterial color="#e6e0f7" />
         </mesh>
         <BellPavilion />
+        {/* 계단 앞 왼쪽 석등(x -2.4) 바로 옆 팻말 — 기둥은 판 가운데, 판 오른쪽 끝이 석등과 약 0.4m 떨어져 가리지 않음.
+            아직 열리지 않은 곳이라 "곧 열려요" (없는 기능을 있는 척하지 않음) */}
+        <Signpost title="보신각 종" sub="곧 열려요" position={[-3.7, 0, 6.3]} rotationY={0.3} />
         <DragControls />
         {debug && <PerfProbe target={overlay} quality={quality} />}
       </Canvas>
