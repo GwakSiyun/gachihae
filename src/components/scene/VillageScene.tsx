@@ -1,22 +1,18 @@
 "use client";
 
 // 새벽 눈 마을 — v1 메인 장면 (카메라 고정, v2 부터 캐릭터를 따라가는 3인칭)
-// 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 소원등 광장(SkyDeck) + 보신각(BosingakPlace) + 강·다리 + 눈 소나무·길가 석등(바닥 불빛) + 떠오르는 장식 등불 1개
+// 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 소원등 광장(SkyDeck) + 보신각(BosingakPlace) + 강·다리 + 눈 소나무·길가 석등(바닥 불빛) + 하늘 소원 등불(SkyLanterns — 서버 목록 + 방금 날린 내 등불)
 // 장소(보신각·소원등 광장 등)는 다음 PR들에서 하나씩 올린다
 // 성능 원칙: 그림자 없음 · 텍스처·이미지 파일 없음(빛 번짐도 셰이더 계산) · 조명 2개 · 픽셀 비율 최대 1.5, 느리면 1로 자동
 // 에셋은 전부 코드로 만든 기본 도형 — 외부 3D 파일·라이선스 대상 없음
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef, useState, type RefObject } from "react";
 import {
-  AdditiveBlending,
   BackSide,
   BufferAttribute,
   BufferGeometry,
   Color,
   Vector3,
-  type Group,
-  type Mesh,
-  type ShaderMaterial,
 } from "three";
 import PerfOverlay, { PerfProbe, type PerfOverlayHandle, type QualityStatus } from "./PerfOverlay";
 import { MEASURE_SECONDS, WARMUP_SECONDS, nextDpr, startDpr } from "./quality";
@@ -26,9 +22,11 @@ import BosingakPlace from "./village/BosingakPlace";
 import SkyDeck from "./village/SkyDeck";
 import ArchBridge from "./village/ArchBridge";
 import PathLanterns from "./village/PathLanterns";
+import SkyLanterns from "./village/SkyLanterns";
 import SnowPines from "./village/SnowPines";
+import type { PublicWish } from "@/lib/wishes/types";
 import River from "./village/River";
-import { BELL_PLACE, BELL_TERRACE, SKY_DECK } from "./village/places";
+import { BELL_PLACE, BELL_TERRACE } from "./village/places";
 import { bellPathAroundBridge } from "./village/riverLayout";
 import { Stairs, StoneTerrace } from "./village/Terrace";
 
@@ -209,94 +207,6 @@ function Ridges(): React.ReactNode {
   );
 }
 
-// 등불 몸통: 위가 조금 넓은 종이 등불. 아래(불꽃 쪽)는 밝은 노랑, 위로 갈수록 주황
-const lanternVertex = /* glsl */ `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-const lanternFragment = /* glsl */ `
-  uniform float uFlicker;
-  varying vec2 vUv;
-  void main() {
-    vec3 bottom = vec3(1.0, 0.86, 0.55);
-    vec3 top = vec3(0.93, 0.42, 0.16);
-    vec3 color = mix(bottom, top, smoothstep(0.0, 1.0, vUv.y)) * (0.92 + uFlicker * 0.08);
-    gl_FragColor = vec4(color, 1.0);
-  }
-`;
-
-// 빛 번짐: 카메라를 항상 마주 보는 사각형에 원형 감쇠를 셰이더로 계산 (이미지 텍스처 없음 → 폰에서 깨질 일 없음)
-const glowFragment = /* glsl */ `
-  uniform float uOpacity;
-  varying vec2 vUv;
-  void main() {
-    float d = length(vUv - 0.5) * 2.0;
-    float a = clamp(1.0 - d, 0.0, 1.0);
-    a = a * a;
-    gl_FragColor = vec4(vec3(1.0, 0.62, 0.3) * a * uOpacity, 1.0);
-  }
-`;
-
-/** 장식 등불은 소원등 날리기 광장 가운데에서 출발 (누군가의 소원이 아님 — 실제 소원 등불은 소원 화면 PR에서) */
-const LANTERN_START = new Vector3(SKY_DECK.center[0], SKY_DECK.height + 0.4, SKY_DECK.center[1]);
-const LANTERN_RISE_SECONDS = 16;
-
-/** 등불 1개 — 언덕에서 천천히 떠올라 하늘로. 테스트용이라 끝나면 다시 처음부터 */
-function Lantern(): React.ReactNode {
-  const group = useRef<Group>(null);
-  const body = useRef<Mesh>(null);
-  const glow = useRef<Mesh>(null);
-  const camera = useThree((s) => s.camera);
-  const bodyUniforms = useMemo(() => ({ uFlicker: { value: 0 } }), []);
-  const glowUniforms = useMemo(() => ({ uOpacity: { value: 0 } }), []);
-
-  useFrame(({ clock }): void => {
-    const g = group.current;
-    if (!g) return;
-    const t = clock.elapsedTime;
-    const p = (t % LANTERN_RISE_SECONDS) / LANTERN_RISE_SECONDS; // 0 → 1
-    const eased = p * p * (3 - 2 * p);
-    g.position.set(
-      LANTERN_START.x + Math.sin(t * 0.6) * 0.2 - eased * 2,
-      LANTERN_START.y + eased * 12,
-      LANTERN_START.z - eased * 14,
-    );
-    const flicker = Math.sin(t * 7) * 0.5 + Math.sin(t * 3.1) * 0.5;
-    if (body.current) {
-      body.current.rotation.y = t * 0.3;
-      (body.current.material as ShaderMaterial).uniforms.uFlicker.value = flicker;
-    }
-    if (glow.current) {
-      glow.current.quaternion.copy(camera.quaternion);
-      // 시작·끝에서 서서히 나타나고 사라짐
-      const fade = Math.min(1, p * 8) * Math.min(1, (1 - p) * 6);
-      (glow.current.material as ShaderMaterial).uniforms.uOpacity.value = (0.8 + flicker * 0.08) * fade;
-    }
-  });
-
-  return (
-    <group ref={group}>
-      <mesh ref={body}>
-        <cylinderGeometry args={[0.11, 0.08, 0.2, 8]} />
-        <shaderMaterial vertexShader={lanternVertex} fragmentShader={lanternFragment} uniforms={bodyUniforms} />
-      </mesh>
-      <mesh ref={glow} scale={0.9}>
-        <planeGeometry args={[1, 1]} />
-        <shaderMaterial
-          vertexShader={lanternVertex}
-          fragmentShader={glowFragment}
-          uniforms={glowUniforms}
-          blending={AdditiveBlending}
-          transparent
-          depthWrite={false}
-        />
-      </mesh>
-    </group>
-  );
-}
 
 /** 고정 카메라 + 아주 살짝 흔들림. 세로 폰에서도 마을 양옆이 잘리지 않게 화각을 화면 비율에 맞춘다 */
 function CameraRig(): null {
@@ -359,7 +269,7 @@ function readDebugFlag(): boolean {
   return new URLSearchParams(window.location.search).has("debug");
 }
 
-export default function VillageScene(): React.ReactNode {
+export default function VillageScene({ wishes }: { wishes: PublicWish[] }): React.ReactNode {
   // ssr:false 로만 불리므로 window 접근 안전. ?debug 가 있을 때만 성능 수치 표시
   const [debug] = useState<boolean>(readDebugFlag);
   const [initialDpr] = useState<number>(() => startDpr(window.devicePixelRatio));
@@ -405,7 +315,7 @@ export default function VillageScene(): React.ReactNode {
           </group>
         </group>
         <BosingakPlace center={BELL_PLACE.center} signRotationY={0.12} elevation={BELL_TERRACE.height} />
-        <Lantern />
+        <SkyLanterns wishes={wishes} />
         <CameraRig />
         <AdaptiveDpr statusRef={quality} />
         {debug && <PerfProbe target={overlay} quality={quality} />}

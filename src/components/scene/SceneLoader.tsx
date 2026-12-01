@@ -3,6 +3,7 @@
 // 3D 장면(three.js + R3F, 번들 큼)을 dynamic import로 분리 — 첫 화면(제목·CSS 하늘)은 바로 뜨고
 // 장면 코드는 뒤에 따로 받는다. ssr:false 는 client 컴포넌트에서만 쓸 수 있어서 이 잎사귀를 둔다.
 import dynamic from "next/dynamic";
+import type { PublicWish } from "@/lib/wishes/types";
 
 const VillageScene = dynamic(() => import("./VillageScene"), {
   ssr: false,
@@ -10,6 +11,6 @@ const VillageScene = dynamic(() => import("./VillageScene"), {
   loading: () => null,
 });
 
-export default function SceneLoader(): React.ReactNode {
-  return <VillageScene />;
+export default function SceneLoader({ wishes }: { wishes: PublicWish[] }): React.ReactNode {
+  return <VillageScene wishes={wishes} />;
 }
