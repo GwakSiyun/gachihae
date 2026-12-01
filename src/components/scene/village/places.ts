@@ -16,7 +16,11 @@ export function stepsFor(height: number): number {
 }
 
 /** 소원등 날리기 광장 — 오른쪽 가운데, 돌 축대 위 둥근 광장(콘셉트 이미지). v1 에서 유일하게 열린 장소 */
-export const SKY_DECK = { center: [10, -8] as Vec2, radius: 3.6, height: 1.2, stairsWidth: 2.2 };
+// 앞(카메라 쪽)으로 강이 지나가도록 광장과 사이를 넓게 (돌길 위에 돌다리가 놓일 자리)
+export const SKY_DECK = { center: [12, -9] as Vec2, radius: 3.6, height: 1.2, stairsWidth: 2.2 };
+
+/** "소원등 날리기" 팻말 자리 — 계단 왼쪽(보신각 쪽) 석등 너머, 강에서 떨어진 눈 바닥 (예전엔 강 위에 꽂혀 보였다) */
+export const DECK_SIGN = { position: [5.8, -8.4] as Vec2, rotationY: -0.15, halfWidth: 0.875 };
 
 /** 소원등 광장 계단 길이 (광장 가장자리에서 바깥으로) */
 export function deckStairsLength(): number {
@@ -26,7 +30,7 @@ export function deckStairsLength(): number {
 /** 나중 버전 자리 (지금은 비워 둠 — 나무·석등도 여기엔 안 놓음) */
 export const RESERVED_SPOTS = {
   charmShop: [-11, 1] as Vec2, // 부적 상점 (v4)
-  foodStall: [11, 2] as Vec2, // 떡국·만두 (여유 있으면)
+  foodStall: [13, 5] as Vec2, // 떡국·만두 (여유 있으면) — 강보다 앞쪽
 };
 
 /**

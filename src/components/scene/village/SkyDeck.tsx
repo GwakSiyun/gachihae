@@ -1,10 +1,11 @@
 "use client";
 
-// 소원등 날리기 광장 — 돌 축대 위 둥근 광장(눈) + 나무 울타리(기둥·눈 모자·가로대 2줄, 입구는 비움) + 광장 쪽 계단 + 돌 광장에서 오는 돌길 + 계단 양옆 석등 2개 + 팻말
+// 소원등 날리기 광장 — 돌 축대 위 둥근 광장(눈) + 나무 울타리(기둥·눈 모자·가로대 2줄, 입구는 비움) + 광장 쪽 계단 + 돌 광장에서 오는 돌길(강 위 낮은 돌다리) + 계단 양옆 석등 2개 + 팻말
 // 외부 3D 파일 없음. 울타리 기둥·눈 모자는 인스턴싱
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Object3D, type InstancedMesh } from "three";
-import { SKY_DECK, deckEntranceAngle, deckEntranceLanterns, deckFencePosts, deckFenceRails, deckPath } from "./places";
+import { DECK_SIGN, SKY_DECK, deckEntranceAngle, deckEntranceLanterns, deckFencePosts, deckFenceRails } from "./places";
+import { deckPathAroundStream, deckStoneBridge } from "./riverLayout";
 import { Stairs } from "./Terrace";
 import Signpost from "./Signpost";
 import StoneLantern from "./StoneLantern";
@@ -40,7 +41,9 @@ function useInstances(spots: readonly (readonly [number, number, number])[]): Re
 export default function SkyDeck(): React.ReactNode {
   const [cx, cz] = SKY_DECK.center;
   const top = SKY_DECK.height;
-  const path = useMemo(() => deckPath(), []);
+  // 돌길은 강 앞뒤 두 토막 + 강 위 낮은 돌다리
+  const pathPieces = useMemo(() => deckPathAroundStream(), []);
+  const stoneBridge = useMemo(() => deckStoneBridge(), []);
   // 계단: 광장 가장자리(입구 방향)에서 바깥으로 내려감 — 계단의 +z 가 입구 방향을 향하게 회전
   const stairs = useMemo(() => {
     const a = deckEntranceAngle();
@@ -81,19 +84,33 @@ export default function SkyDeck(): React.ReactNode {
     }
   }, [rails, top]);
   const lanterns = useMemo(() => deckEntranceLanterns(), []);
-  // 팻말: 왼쪽 석등 옆 바깥, 카메라(+z) 쪽을 보게
-  const sign = useMemo((): [number, number, number] => {
-    const [lx, lz] = lanterns[0];
-    return [lx - 1.6, 0, lz + 0.6];
-  }, [lanterns]);
 
   return (
     <group>
-      {/* 가운데 광장 → 소원등 광장 돌길 */}
-      <mesh position={[path.center[0], 0.05, path.center[1]]} rotation={[0, path.rotationY, 0]}>
-        <boxGeometry args={[1.5, 0.06, path.length]} />
-        <meshLambertMaterial color={PATH} />
-      </mesh>
+      {/* 돌 광장 → 소원등 광장 돌길 (강 앞뒤 두 토막) */}
+      {pathPieces.map((piece) => (
+        <mesh key={piece.center[0]} position={[piece.center[0], 0.05, piece.center[1]]} rotation={[0, piece.rotationY, 0]}>
+          <boxGeometry args={[1.5, 0.06, piece.length]} />
+          <meshLambertMaterial color={PATH} />
+        </mesh>
+      ))}
+      {/* 강 위 낮은 돌다리: 넓적한 돌판 + 양옆 낮은 돌턱 + 가운데 눈 */}
+      <group position={[stoneBridge.center[0], 0, stoneBridge.center[1]]} rotation={[0, stoneBridge.rotationY, 0]}>
+        <mesh position={[0, 0.2, 0]}>
+          <boxGeometry args={[1.8, 0.3, stoneBridge.length]} />
+          <meshLambertMaterial color={STONE} flatShading />
+        </mesh>
+        {[-1, 1].map((side) => (
+          <mesh key={side} position={[side * 0.95, 0.42, 0]}>
+            <boxGeometry args={[0.18, 0.2, stoneBridge.length]} />
+            <meshLambertMaterial color={STONE_EDGE} />
+          </mesh>
+        ))}
+        <mesh position={[0, 0.37, 0]}>
+          <boxGeometry args={[1.1, 0.03, stoneBridge.length - 0.3]} />
+          <meshLambertMaterial color={SNOW} />
+        </mesh>
+      </group>
       {/* 둥근 돌 단: 테두리 + 윗면 눈 */}
       <mesh position={[cx, top / 2, cz]}>
         <cylinderGeometry args={[SKY_DECK.radius, SKY_DECK.radius + 0.25, top, 18]} />
@@ -133,7 +150,12 @@ export default function SkyDeck(): React.ReactNode {
       {lanterns.map(([x, z]) => (
         <StoneLantern key={`${x}${z}`} position={[x, 0, z]} />
       ))}
-      <Signpost title="소원등 날리기" sub="지금 열려 있어요!" position={sign} rotationY={-0.15} />
+      <Signpost
+        title="소원등 날리기"
+        sub="지금 열려 있어요!"
+        position={[DECK_SIGN.position[0], 0, DECK_SIGN.position[1]]}
+        rotationY={DECK_SIGN.rotationY}
+      />
     </group>
   );
 }

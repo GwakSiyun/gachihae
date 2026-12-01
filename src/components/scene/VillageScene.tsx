@@ -1,7 +1,7 @@
 "use client";
 
 // 새벽 눈 마을 — v1 메인 장면 (카메라 고정, v2 부터 캐릭터를 따라가는 3인칭)
-// 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 소원등 광장(SkyDeck) + 보신각(BosingakPlace) + 떠오르는 장식 등불 1개
+// 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 소원등 광장(SkyDeck) + 보신각(BosingakPlace) + 강·다리 + 떠오르는 장식 등불 1개
 // 장소(보신각·소원등 광장 등)는 다음 PR들에서 하나씩 올린다
 // 성능 원칙: 그림자 없음 · 텍스처·이미지 파일 없음(빛 번짐도 셰이더 계산) · 조명 2개 · 픽셀 비율 최대 1.5, 느리면 1로 자동
 // 에셋은 전부 코드로 만든 기본 도형 — 외부 3D 파일·라이선스 대상 없음
@@ -24,7 +24,10 @@ import VillageGround from "./village/VillageGround";
 import { cameraFovFor } from "./village/camera";
 import BosingakPlace from "./village/BosingakPlace";
 import SkyDeck from "./village/SkyDeck";
-import { BELL_PLACE, BELL_TERRACE, SKY_DECK, bellPath } from "./village/places";
+import ArchBridge from "./village/ArchBridge";
+import River from "./village/River";
+import { BELL_PLACE, BELL_TERRACE, SKY_DECK } from "./village/places";
+import { bellPathAroundBridge } from "./village/riverLayout";
 import { Stairs, StoneTerrace } from "./village/Terrace";
 
 const SKY_TOP = new Color("#0b1530");
@@ -150,14 +153,18 @@ function makeRidge(width: number, segments: number, baseY: number, amplitude: nu
   return g;
 }
 
-/** 가운데 광장 → 보신각 계단 앞 돌길 */
+/** 돌 광장 → 보신각 돌길 — 다리 앞뒤 두 토막 (물 위로 돌길이 지나가지 않게) */
 function BellPath(): React.ReactNode {
-  const path = useMemo(() => bellPath(), []);
+  const segments = useMemo(() => bellPathAroundBridge(), []);
   return (
-    <mesh position={[path.center[0], 0.05, path.center[1]]} rotation={[0, path.rotationY, 0]}>
-      <boxGeometry args={[2.2, 0.06, path.length]} />
-      <meshLambertMaterial color="#8a83ab" />
-    </mesh>
+    <>
+      {segments.map((seg) => (
+        <mesh key={seg.center[1]} position={[seg.center[0], 0.05, seg.center[1]]} rotation={[0, seg.rotationY, 0]}>
+          <boxGeometry args={[2.2, 0.06, seg.length]} />
+          <meshLambertMaterial color="#8a83ab" />
+        </mesh>
+      ))}
+    </>
   );
 }
 
@@ -356,6 +363,8 @@ export default function VillageScene(): React.ReactNode {
         <Ridges />
         <VillageGround />
         <SkyDeck />
+        <River />
+        <ArchBridge />
         <BellPath />
         {/* 보신각: 높은 돌 축대 + 앞 계단, 축대 위에 보신각·석등·팻말 (팻말은 카메라를 보게 아주 살짝 오른쪽으로) */}
         <group position={[BELL_PLACE.center[0], 0, BELL_PLACE.center[1]]}>
