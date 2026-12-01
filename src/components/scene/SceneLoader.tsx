@@ -4,12 +4,12 @@
 // 장면 코드는 뒤에 따로 받는다. ssr:false 는 client 컴포넌트에서만 쓸 수 있어서 이 잎사귀를 둔다.
 import dynamic from "next/dynamic";
 
-const DawnHillScene = dynamic(() => import("./DawnHillScene"), {
+const VillageScene = dynamic(() => import("./VillageScene"), {
   ssr: false,
   // 로딩 중엔 부모의 CSS 그라데이션 하늘이 그대로 보이므로 따로 그리지 않는다
   loading: () => null,
 });
 
 export default function SceneLoader(): React.ReactNode {
-  return <DawnHillScene />;
+  return <VillageScene />;
 }

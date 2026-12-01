@@ -1,7 +1,8 @@
 "use client";
 
-// 빈 3D 새벽 언덕 — 폰 성능 테스트용 (v0)
-// 구성: 하늘 그라데이션(셰이더 구) + 별 + 눈 덮인 앞 언덕 + 먼 능선 실루엣 2겹 + 떠오르는 등불 1개
+// 새벽 눈 마을 — v1 메인 장면 (카메라 고정, v2 부터 캐릭터를 따라가는 3인칭)
+// 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 떠오르는 장식 등불 1개
+// 장소(보신각·소원등 광장 등)는 다음 PR들에서 하나씩 올린다
 // 성능 원칙: 그림자 없음 · 텍스처·이미지 파일 없음(빛 번짐도 셰이더 계산) · 조명 2개 · 픽셀 비율 최대 1.5, 느리면 1로 자동
 // 에셋은 전부 코드로 만든 기본 도형 — 외부 3D 파일·라이선스 대상 없음
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
@@ -12,7 +13,6 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
-  PlaneGeometry,
   Vector3,
   type Group,
   type Mesh,
@@ -20,6 +20,9 @@ import {
 } from "three";
 import PerfOverlay, { PerfProbe, type PerfOverlayHandle, type QualityStatus } from "./PerfOverlay";
 import { MEASURE_SECONDS, WARMUP_SECONDS, nextDpr, startDpr } from "./quality";
+import VillageGround from "./village/VillageGround";
+import { cameraFovFor } from "./village/camera";
+import { PLAZA } from "./village/ground";
 
 const SKY_TOP = new Color("#0b1530");
 const SKY_MID = new Color("#26306a");
@@ -27,7 +30,9 @@ const SKY_HORIZON = new Color("#8a4f6a");
 const SKY_GLOW = new Color("#f29350");
 const FOG = "#3a3560";
 
-const CAMERA_TARGET = new Vector3(0, 2.4, -10);
+// 마을을 비스듬히 내려다보는 고정 카메라 (콘셉트 이미지처럼 위에서 앞쪽으로)
+const CAMERA_POSITION = new Vector3(0, 8.5, 13);
+const CAMERA_TARGET = new Vector3(0, 1, -7);
 
 // 하늘: 안쪽에서 보는 큰 구. 높이(y)에 따라 남색 → 보라 → 지평선, 앞쪽(해 뜨는 방향 -z) 지평선만 주황빛
 const skyVertex = /* glsl */ `
@@ -114,24 +119,6 @@ function Stars(): React.ReactNode {
   );
 }
 
-/** 앞 언덕(서 있는 곳): 격자 평면 꼭짓점을 사인파로 올리고, 각진 면(flat shading)으로 */
-function makeHill(width: number, depth: number, segX: number, segZ: number, height: number, seed: number): BufferGeometry {
-  const g = new PlaneGeometry(width, depth, segX, segZ);
-  g.rotateX(-Math.PI / 2);
-  const rand = seeded(seed);
-  const pos = g.getAttribute("position");
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const z = pos.getZ(i);
-    const wave = Math.sin(x * 0.18 + seed) * 0.6 + Math.sin(x * 0.07 + z * 0.12) * 0.8 + Math.cos(z * 0.25) * 0.3;
-    pos.setY(i, (wave + rand() * 0.35) * height);
-  }
-  const flat = g.toNonIndexed();
-  flat.computeVertexNormals();
-  g.dispose();
-  return flat;
-}
-
 /**
  * 먼 능선: 카메라를 마주 보는 세로 띠 하나(윗변만 들쭉날쭉).
  * 예전 '먼 언덕 평면'은 뒤쪽 가장자리가 들려 보여 띠가 꼬인 것처럼 보였다 → 실루엣으로 교체.
@@ -160,20 +147,18 @@ function makeRidge(width: number, segments: number, baseY: number, amplitude: nu
   return g;
 }
 
-function Landscape(): React.ReactNode {
-  const near = useMemo(() => makeHill(40, 24, 20, 12, 0.5, 3), []);
-  const ridgeFar = useMemo(() => makeRidge(140, 26, 0.6, 3.2, 11), []);
-  const ridgeMid = useMemo(() => makeRidge(110, 22, 0.2, 2.2, 19), []);
+/** 먼 능선 실루엣 2겹 — 마을 뒤(북쪽) 멀리 */
+function Ridges(): React.ReactNode {
+  // 바닥(눈 언덕)이 끝나는 곳(z ≈ -63)보다 뒤에, 언덕 위로 솟게 높이를 잡음 — 예전엔 언덕에 묻혀 검은 조각만 보였다
+  const ridgeFar = useMemo(() => makeRidge(220, 34, 8, 10, 11), []);
+  const ridgeMid = useMemo(() => makeRidge(190, 30, 5, 7, 19), []);
   return (
     <>
-      <mesh geometry={ridgeFar} position={[0, 0, -42]}>
+      <mesh geometry={ridgeFar} position={[0, 0, -92]}>
         <meshBasicMaterial color="#3b2f5c" />
       </mesh>
-      <mesh geometry={ridgeMid} position={[0, 0, -24]}>
-        <meshBasicMaterial color="#221d42" />
-      </mesh>
-      <mesh geometry={near} position={[0, -0.6, -4]}>
-        <meshLambertMaterial color="#c9cbe6" flatShading />
+      <mesh geometry={ridgeMid} position={[0, 0, -74]}>
+        <meshBasicMaterial color="#2a2450" />
       </mesh>
     </>
   );
@@ -210,7 +195,8 @@ const glowFragment = /* glsl */ `
   }
 `;
 
-const LANTERN_START = new Vector3(0.5, 0.25, 0);
+/** 장식 등불은 광장 가운데에서 출발 (누군가의 소원이 아님 — 실제 소원 등불은 소원 화면 PR에서) */
+const LANTERN_START = new Vector3(PLAZA.center[0] + 0.5, 0.6, PLAZA.center[1]);
 const LANTERN_RISE_SECONDS = 16;
 
 /** 등불 1개 — 언덕에서 천천히 떠올라 하늘로. 테스트용이라 끝나면 다시 처음부터 */
@@ -229,9 +215,9 @@ function Lantern(): React.ReactNode {
     const p = (t % LANTERN_RISE_SECONDS) / LANTERN_RISE_SECONDS; // 0 → 1
     const eased = p * p * (3 - 2 * p);
     g.position.set(
-      LANTERN_START.x + Math.sin(t * 0.6) * 0.15 - eased * 1.5,
-      LANTERN_START.y + eased * 10.5,
-      LANTERN_START.z - eased * 12,
+      LANTERN_START.x + Math.sin(t * 0.6) * 0.2 - eased * 2,
+      LANTERN_START.y + eased * 12,
+      LANTERN_START.z - eased * 14,
     );
     const flicker = Math.sin(t * 7) * 0.5 + Math.sin(t * 3.1) * 0.5;
     if (body.current) {
@@ -267,12 +253,23 @@ function Lantern(): React.ReactNode {
   );
 }
 
-/** 카메라 고정 + 아주 살짝 흔들림 */
-function CameraSway(): null {
-  const camera = useThree((s) => s.camera);
-  useFrame(({ clock }): void => {
+/** 고정 카메라 + 아주 살짝 흔들림. 세로 폰에서도 마을 양옆이 잘리지 않게 화각을 화면 비율에 맞춘다 */
+function CameraRig(): null {
+  // 카메라는 useFrame 이 넘겨 주는 상태에서 꺼내 쓴다 (매 프레임 직접 움직이는 three.js 객체)
+  useFrame(({ clock, camera, size }): void => {
     const t = clock.elapsedTime;
-    camera.position.set(Math.sin(t * 0.15) * 0.12, 1.6 + Math.sin(t * 0.21) * 0.04, 6);
+    if (camera.type === "PerspectiveCamera" && "fov" in camera) {
+      const fov = cameraFovFor(size.width / Math.max(1, size.height));
+      if (Math.abs(camera.fov - fov) > 0.01) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+    }
+    camera.position.set(
+      CAMERA_POSITION.x + Math.sin(t * 0.15) * 0.15,
+      CAMERA_POSITION.y + Math.sin(t * 0.21) * 0.05,
+      CAMERA_POSITION.z,
+    );
     camera.lookAt(CAMERA_TARGET);
   });
   return null;
@@ -317,7 +314,7 @@ function readDebugFlag(): boolean {
   return new URLSearchParams(window.location.search).has("debug");
 }
 
-export default function DawnHillScene(): React.ReactNode {
+export default function VillageScene(): React.ReactNode {
   // ssr:false 로만 불리므로 window 접근 안전. ?debug 가 있을 때만 성능 수치 표시
   const [debug] = useState<boolean>(readDebugFlag);
   const [initialDpr] = useState<number>(() => startDpr(window.devicePixelRatio));
@@ -332,18 +329,20 @@ export default function DawnHillScene(): React.ReactNode {
         linear
         flat
         gl={{ antialias: true, powerPreference: "default" }}
-        camera={{ fov: 55, near: 0.1, far: 200, position: [0, 1.6, 6] }}
+        camera={{ fov: 55, near: 0.1, far: 220, position: [CAMERA_POSITION.x, CAMERA_POSITION.y, CAMERA_POSITION.z] }}
         fallback={<NoWebGL />}
       >
-        <fog attach="fog" args={[FOG, 12, 60]} />
+        <fog attach="fog" args={[FOG, 30, 110]} />
         {/* three.js 조명은 물리 단위라 세기가 약 1/π로 들어감 → 예전 0.9는 언덕이 거의 검게 나왔다 */}
-        <hemisphereLight args={["#8a93c8", "#2a2848", 3]} />
-        <directionalLight color="#ffb27a" intensity={1.5} position={[0, 3, -20]} />
+        {/* 보신각 미리보기와 같은 조명 — 라벤더 하늘빛 + 앞 오른쪽에서 오는 주황 새벽빛 (예전엔 빛이 뒤에서 와 눈 바닥이 남색으로 어두웠음) */}
+        <hemisphereLight args={["#c3b9f0", "#4a3f6e", 2.6]} />
+        <directionalLight color="#ffb27a" intensity={1.3} position={[12, 8, 10]} />
         <Sky />
         <Stars />
-        <Landscape />
+        <Ridges />
+        <VillageGround />
         <Lantern />
-        <CameraSway />
+        <CameraRig />
         <AdaptiveDpr statusRef={quality} />
         {debug && <PerfProbe target={overlay} quality={quality} />}
       </Canvas>
