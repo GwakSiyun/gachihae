@@ -12,7 +12,7 @@ export default function BellPreviewPage(): React.ReactNode {
     <main className="sky-fallback relative h-dvh w-full overflow-hidden">
       <BellPreviewLoader />
       <p className="pointer-events-none absolute inset-x-0 top-0 px-6 pt-[max(env(safe-area-inset-top),1rem)] text-center text-xs text-sub">
-        보신각 모델 미리보기 · 비교용
+        보신각 모델 미리보기 · 끌어서 돌려 보기 · 두 손가락으로 확대
       </p>
     </main>
   );
