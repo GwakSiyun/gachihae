@@ -24,7 +24,8 @@ import VillageGround from "./village/VillageGround";
 import { cameraFovFor } from "./village/camera";
 import BosingakPlace from "./village/BosingakPlace";
 import SkyDeck from "./village/SkyDeck";
-import { BELL_PLACE, SKY_DECK, bellPath } from "./village/places";
+import { BELL_PLACE, BELL_TERRACE, SKY_DECK, bellPath } from "./village/places";
+import { Stairs, StoneTerrace } from "./village/Terrace";
 
 const SKY_TOP = new Color("#0b1530");
 const SKY_MID = new Color("#26306a");
@@ -356,8 +357,19 @@ export default function VillageScene(): React.ReactNode {
         <VillageGround />
         <SkyDeck />
         <BellPath />
-        {/* 보신각은 정가운데라 팻말(왼쪽 석등 옆)이 카메라를 보게 아주 살짝만 오른쪽으로 */}
-        <BosingakPlace center={BELL_PLACE.center} signRotationY={0.12} />
+        {/* 보신각: 높은 돌 축대 + 앞 계단, 축대 위에 보신각·석등·팻말 (팻말은 카메라를 보게 아주 살짝 오른쪽으로) */}
+        <group position={[BELL_PLACE.center[0], 0, BELL_PLACE.center[1]]}>
+          <StoneTerrace
+            halfWidth={BELL_TERRACE.halfWidth}
+            back={BELL_TERRACE.back}
+            front={BELL_TERRACE.front}
+            height={BELL_TERRACE.height}
+          />
+          <group position={[0, 0, BELL_TERRACE.front]}>
+            <Stairs height={BELL_TERRACE.height} width={BELL_TERRACE.stairsWidth} />
+          </group>
+        </group>
+        <BosingakPlace center={BELL_PLACE.center} signRotationY={0.12} elevation={BELL_TERRACE.height} />
         <Lantern />
         <CameraRig />
         <AdaptiveDpr statusRef={quality} />
