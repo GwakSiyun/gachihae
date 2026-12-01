@@ -37,7 +37,9 @@ export interface QualityStatus {
 
 interface PerfProbeProps {
   target: RefObject<PerfOverlayHandle | null>;
-  quality: RefObject<QualityStatus>;
+  /** 화질 자동 조정(AdaptiveDpr)을 실제로 돌리는 화면만 넘긴다. 없으면 "자동 화질" 줄을 아예 안 보여 줌
+   *  (예전엔 측정하지 않는 미리보기에도 "측정 중"이 영원히 떠 있었다) */
+  quality?: RefObject<QualityStatus>;
 }
 
 const SAMPLE_SECONDS = 0.5;
@@ -58,9 +60,10 @@ export function PerfProbe({ target, quality }: PerfProbeProps): null {
     if (performance.now() > 3000) minFps.current = Math.min(minFps.current, fps);
     const info = gl.info.render;
     const minText = Number.isFinite(minFps.current) ? minFps.current.toFixed(0) : "-";
-    const q = quality.current;
-    const qualityText =
-      q.averageFps === null
+    const q = quality?.current;
+    const qualityText = !q
+      ? null
+      : q.averageFps === null
         ? "자동 화질: 측정 중"
         : `자동 화질: 평균 ${q.averageFps.toFixed(0)} → ${q.lowered ? "해상도 낮춤" : "유지"}`;
     target.current?.update(
@@ -71,7 +74,9 @@ export function PerfProbe({ target, quality }: PerfProbeProps): null {
         `화면 ${window.innerWidth}×${window.innerHeight}`,
         qualityText,
         `코어(기기 보고값) ${navigator.hardwareConcurrency ?? "-"}`,
-      ].join("\n"),
+      ]
+        .filter((line): line is string => line !== null)
+        .join("\n"),
     );
     frames.current = 0;
     elapsed.current = 0;
