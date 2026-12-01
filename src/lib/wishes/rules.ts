@@ -1,7 +1,25 @@
 // 소원 규칙 숫자 — 2026-11-30 확정. 바꾸면 db/wishes.sql 의 check 제약(40자)도 같이 본다.
 
 export const MAX_WISH_LENGTH = 40;
-/** 하늘에 띄우는 최근 공개 소원 수 */
+export const NICKNAME_MIN_LENGTH = 2;
+export const NICKNAME_MAX_LENGTH = 10;
+
+/** 등불 색 — db/wishes.sql 의 check 목록과 같아야 한다 */
+export const LANTERN_COLORS = ["orange", "pink", "yellow", "sky", "green"] as const;
+export type LanternColor = (typeof LANTERN_COLORS)[number];
+
+/** sky = 날리기(하늘) / river = 띄우기(강, 화면은 나중 버전) */
+export const LANTERN_PLACES = ["sky", "river"] as const;
+export type LanternPlace = (typeof LANTERN_PLACES)[number];
+
+export function toLanternColor(value: string): LanternColor | null {
+  return (LANTERN_COLORS as readonly string[]).includes(value) ? (value as LanternColor) : null;
+}
+
+export function toLanternPlace(value: string): LanternPlace | null {
+  return (LANTERN_PLACES as readonly string[]).includes(value) ? (value as LanternPlace) : null;
+}
+/** 하늘(또는 강)에 띄우는 최근 등불 수 */
 export const VISIBLE_WISH_LIMIT = 50;
 /** 서로 다른 사람 이만큼 신고하면 자동 숨김 */
 export const AUTO_HIDE_REPORTS = 3;
