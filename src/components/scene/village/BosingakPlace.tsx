@@ -11,11 +11,13 @@ interface BosingakPlaceProps {
   center?: readonly [number, number];
   /** 팻말이 카메라 쪽을 보게 돌리는 각도 */
   signRotationY?: number;
+  /** 바닥에서 올린 높이 (마을에선 돌 축대 위) */
+  elevation?: number;
 }
 
-export default function BosingakPlace({ center = [0, 0], signRotationY = 0.3 }: BosingakPlaceProps): React.ReactNode {
+export default function BosingakPlace({ center = [0, 0], signRotationY = 0.3, elevation = 0 }: BosingakPlaceProps): React.ReactNode {
   return (
-    <group position={[center[0], 0, center[1]]}>
+    <group position={[center[0], elevation, center[1]]}>
       <BellPavilion />
       {/* 계단 앞 왼쪽 석등(x -2.4) 바로 옆 — 판 끝이 석등과 약 0.4m 떨어져 가리지 않음.
           아직 열리지 않은 곳이라 "곧 열려요" (없는 기능을 있는 척하지 않음) */}

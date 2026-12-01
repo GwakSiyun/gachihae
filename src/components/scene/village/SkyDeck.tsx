@@ -1,11 +1,11 @@
 "use client";
 
-// 소원등 날리기 광장 — 둥근 돌 단(눈) + 나무 울타리(눈 모자, 입구는 비움) + 가운데 광장에서 오는 돌길 + 입구 석등 2개 + 팻말
+// 소원등 날리기 광장 — 돌 축대 위 둥근 광장(눈) + 나무 울타리(눈 모자, 입구는 비움) + 광장 쪽 계단 + 돌 광장에서 오는 돌길 + 계단 양옆 석등 2개 + 팻말
 // 외부 3D 파일 없음. 울타리 기둥·눈 모자는 인스턴싱
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { Object3D, type InstancedMesh } from "three";
-import { PLAZA } from "./ground";
-import { SKY_DECK, deckEntranceLanterns, deckFencePosts, pathBetween } from "./places";
+import { SKY_DECK, deckEntranceAngle, deckEntranceLanterns, deckFencePosts, deckPath } from "./places";
+import { Stairs } from "./Terrace";
 import Signpost from "./Signpost";
 import StoneLantern from "./StoneLantern";
 
@@ -38,7 +38,17 @@ function useInstances(spots: readonly (readonly [number, number, number])[]): Re
 export default function SkyDeck(): React.ReactNode {
   const [cx, cz] = SKY_DECK.center;
   const top = SKY_DECK.height;
-  const path = useMemo(() => pathBetween(PLAZA.center, PLAZA.radius, SKY_DECK.center, SKY_DECK.radius), []);
+  const path = useMemo(() => deckPath(), []);
+  // 계단: 광장 가장자리(입구 방향)에서 바깥으로 내려감 — 계단의 +z 가 입구 방향을 향하게 회전
+  const stairs = useMemo(() => {
+    const a = deckEntranceAngle();
+    const dx = Math.cos(a);
+    const dz = Math.sin(a);
+    return {
+      position: [cx + dx * (SKY_DECK.radius - 0.1), 0, cz + dz * (SKY_DECK.radius - 0.1)] as [number, number, number],
+      rotationY: Math.atan2(dx, dz),
+    };
+  }, [cx, cz]);
   const posts = useMemo(
     () => deckFencePosts(FENCE_COUNT, FENCE_GAP).map(([x, z]): [number, number, number] => [x, top + POST_H / 2, z]),
     [top],
@@ -73,6 +83,10 @@ export default function SkyDeck(): React.ReactNode {
         <cylinderGeometry args={[SKY_DECK.radius * 0.55, SKY_DECK.radius * 0.6, 0.03, 18]} />
         <meshLambertMaterial color={SNOW} />
       </mesh>
+      {/* 광장 쪽 계단 */}
+      <group position={stairs.position} rotation={[0, stairs.rotationY, 0]}>
+        <Stairs height={top} width={SKY_DECK.stairsWidth} />
+      </group>
       {/* 울타리 기둥 + 눈 모자 */}
       <instancedMesh ref={postRef} args={[undefined, undefined, posts.length]}>
         <boxGeometry args={[0.16, POST_H, 0.16]} />

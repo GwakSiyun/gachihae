@@ -6,7 +6,7 @@
 export const PLAZA = { center: [0, 2] as const, radius: 5 };
 
 /** 이 반경까지는 바닥이 평평 (건물·길이 언덕에 묻히지 않게) */
-export const FLAT_RADIUS = 20;
+export const FLAT_RADIUS = 22; // 보신각 축대 뒤 모서리까지 평평하게
 /** 바닥 언덕 계산 기준점 (마을 중심) */
 const GROUND_CENTER_Z = -8;
 

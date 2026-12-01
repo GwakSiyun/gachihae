@@ -7,8 +7,21 @@ import { PLAZA } from "./ground";
 
 export type Vec2 = readonly [number, number];
 
-/** 소원등 날리기 광장 — 오른쪽 가운데. v1 에서 유일하게 열린 장소 */
-export const SKY_DECK = { center: [10, -8] as Vec2, radius: 3.6, height: 0.5 };
+/** 계단 한 칸 치수 (마을 공용) */
+export const STEP = { height: 0.3, depth: 0.45 };
+
+/** 높이를 계단 몇 칸으로 오르는지 */
+export function stepsFor(height: number): number {
+  return Math.ceil(height / STEP.height - 1e-9);
+}
+
+/** 소원등 날리기 광장 — 오른쪽 가운데, 돌 축대 위 둥근 광장(콘셉트 이미지). v1 에서 유일하게 열린 장소 */
+export const SKY_DECK = { center: [10, -8] as Vec2, radius: 3.6, height: 1.2, stairsWidth: 2.2 };
+
+/** 소원등 광장 계단 길이 (광장 가장자리에서 바깥으로) */
+export function deckStairsLength(): number {
+  return stepsFor(SKY_DECK.height) * STEP.depth;
+}
 
 /** 나중 버전 자리 (지금은 비워 둠 — 나무·석등도 여기엔 안 놓음) */
 export const RESERVED_SPOTS = {
@@ -30,9 +43,20 @@ export const BELL_PLACE = {
   frontRow: 6.3,
 };
 
-/** 가운데 광장 가장자리 → 보신각 계단 앞 돌길 */
+/**
+ * 보신각 돌 축대 — 보신각·석등·팻말이 모두 올라가는 높은 단 (콘셉트 이미지처럼 높이 올려 마을을 내려다봄).
+ * 앞면 가운데 긴 계단으로 오른다. 값은 보신각 중심 기준.
+ */
+export const BELL_TERRACE = { height: 2.4, halfWidth: 7, back: 5.5, front: 7.2, stairsWidth: 3.8 };
+
+/** 보신각 축대 계단 맨 아래 앞끝 (보신각 중심 기준 +z) */
+export function bellTerraceStairsBottom(): number {
+  return BELL_TERRACE.front + stepsFor(BELL_TERRACE.height) * STEP.depth;
+}
+
+/** 돌 광장 가장자리 → 보신각 축대 계단 맨 아래 돌길 */
 export function bellPath(): PathSegment {
-  const front: Vec2 = [BELL_PLACE.center[0], BELL_PLACE.center[1] + BELL_PLACE.stairsFront];
+  const front: Vec2 = [BELL_PLACE.center[0], BELL_PLACE.center[1] + bellTerraceStairsBottom()];
   return pathBetween(PLAZA.center, PLAZA.radius, front, 0);
 }
 
@@ -79,11 +103,16 @@ export function deckFencePosts(count: number, gap: number): Vec2[] {
   return posts;
 }
 
-/** 입구 양옆 석등 두 개 (입구에서 바깥쪽으로 조금, 길 양옆) */
+/** 돌 광장 가장자리 → 소원등 광장 계단 맨 아래 돌길 */
+export function deckPath(): PathSegment {
+  return pathBetween(PLAZA.center, PLAZA.radius, SKY_DECK.center, SKY_DECK.radius + deckStairsLength());
+}
+
+/** 입구 양옆 석등 두 개 — 계단 바깥 바닥, 계단 양옆 */
 export function deckEntranceLanterns(): [Vec2, Vec2] {
   const a = deckEntranceAngle();
-  const r = SKY_DECK.radius + 0.6;
-  const side = 0.42;
+  const r = SKY_DECK.radius + deckStairsLength() + 0.4;
+  const side = 0.3;
   return [
     [SKY_DECK.center[0] + Math.cos(a + side) * r, SKY_DECK.center[1] + Math.sin(a + side) * r],
     [SKY_DECK.center[0] + Math.cos(a - side) * r, SKY_DECK.center[1] + Math.sin(a - side) * r],

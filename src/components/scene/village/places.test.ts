@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FLAT_RADIUS, PLAZA, groundHeight } from "./ground";
-import { BELL_PLACE, RESERVED_SPOTS, SKY_DECK, bellPath, deckEntranceAngle, deckEntranceLanterns, deckFencePosts, pathBetween } from "./places";
+import { BELL_PLACE, BELL_TERRACE, RESERVED_SPOTS, SKY_DECK, STEP, bellTerraceStairsBottom, deckPath, deckStairsLength, stepsFor, bellPath, deckEntranceAngle, deckEntranceLanterns, deckFencePosts, pathBetween } from "./places";
 
 describe("소원등 광장 배치", () => {
   it("평평한 마을 안, 가운데 광장과 겹치지 않음", () => {
@@ -94,5 +94,59 @@ describe("콘셉트 이미지 배치 (위에서 본 지도)", () => {
       expect(Math.hypot(x - SKY_DECK.center[0], z - SKY_DECK.center[1])).toBeGreaterThan(SKY_DECK.radius + 2);
       expect(groundHeight(x, z)).toBe(0);
     }
+  });
+});
+
+describe("축대·계단", () => {
+  it("계단 칸 수는 높이를 덮을 만큼 (한 칸 0.3m)", () => {
+    expect(stepsFor(2.4)).toBe(8);
+    expect(stepsFor(1.2)).toBe(4);
+    expect(stepsFor(1.3)).toBe(5);
+    expect(stepsFor(BELL_TERRACE.height) * STEP.height).toBeGreaterThanOrEqual(BELL_TERRACE.height);
+  });
+
+  it("보신각 축대가 보신각·석등·팻말을 모두 품음", () => {
+    expect(BELL_TERRACE.halfWidth).toBeGreaterThan(BELL_PLACE.halfWidth);
+    expect(BELL_TERRACE.back).toBeGreaterThan(BELL_PLACE.halfDepth);
+    expect(BELL_TERRACE.front).toBeGreaterThan(BELL_PLACE.frontRow);
+  });
+
+  it("보신각 축대 전체(계단 포함)가 평평한 바닥 위, 광장과 사이에 강 틈 4m 이상", () => {
+    const [bx, bz] = BELL_PLACE.center;
+    for (const [x, z] of [
+      [bx - BELL_TERRACE.halfWidth, bz - BELL_TERRACE.back],
+      [bx + BELL_TERRACE.halfWidth, bz - BELL_TERRACE.back],
+    ] as const) {
+      expect(groundHeight(x, z)).toBe(0);
+    }
+    const stairsBottomZ = bz + bellTerraceStairsBottom();
+    expect(PLAZA.center[1] - PLAZA.radius - stairsBottomZ).toBeGreaterThan(4);
+  });
+
+  it("소원등 광장 계단은 광장 쪽으로 나오고, 돌길은 계단 아래까지만", () => {
+    const path = deckPath();
+    const d = Math.hypot(SKY_DECK.center[0] - PLAZA.center[0], SKY_DECK.center[1] - PLAZA.center[1]);
+    expect(path.length).toBeCloseTo(d - PLAZA.radius - SKY_DECK.radius - deckStairsLength());
+    expect(path.length).toBeGreaterThan(1);
+  });
+
+  it("보신각 축대·계단과 소원등 광장이 겹치지 않음", () => {
+    const [bx, bz] = BELL_PLACE.center;
+    const [cx, cz] = SKY_DECK.center;
+    const gapTo = (x0: number, x1: number, z0: number, z1: number): number =>
+      Math.hypot(cx - Math.max(x0, Math.min(cx, x1)), cz - Math.max(z0, Math.min(cz, z1)));
+    // 축대 몸통
+    expect(gapTo(bx - BELL_TERRACE.halfWidth, bx + BELL_TERRACE.halfWidth, bz - BELL_TERRACE.back, bz + BELL_TERRACE.front)).toBeGreaterThan(
+      SKY_DECK.radius + 0.5,
+    );
+    // 축대 앞 계단
+    const half = BELL_TERRACE.stairsWidth / 2;
+    expect(gapTo(bx - half, bx + half, bz + BELL_TERRACE.front, bz + bellTerraceStairsBottom())).toBeGreaterThan(SKY_DECK.radius + 0.5);
+  });
+
+  it("소원등 광장 계단은 광장 쪽(왼쪽 앞)을 향함 — 보신각 쪽이 아님", () => {
+    const a = deckEntranceAngle();
+    expect(Math.cos(a)).toBeLessThan(0); // -x 쪽
+    expect(Math.sin(a)).toBeGreaterThan(0); // +z(앞) 쪽
   });
 });
