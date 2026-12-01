@@ -6,7 +6,7 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import PerfOverlay, { PerfProbe, type PerfOverlayHandle, type QualityStatus } from "../PerfOverlay";
+import PerfOverlay, { PerfProbe, type PerfOverlayHandle } from "../PerfOverlay";
 import { startDpr } from "../quality";
 import BellPavilion from "../village/BellPavilion";
 import Signpost from "../village/Signpost";
@@ -60,7 +60,6 @@ export default function BellPreviewScene(): React.ReactNode {
   const [debug] = useState<boolean>(readDebugFlag);
   const [dpr] = useState<number>(() => startDpr(window.devicePixelRatio));
   const overlay = useRef<PerfOverlayHandle>(null);
-  const quality = useRef<QualityStatus>({ averageFps: null, lowered: false });
 
   return (
     <>
@@ -86,7 +85,8 @@ export default function BellPreviewScene(): React.ReactNode {
             아직 열리지 않은 곳이라 "곧 열려요" (없는 기능을 있는 척하지 않음) */}
         <Signpost title="보신각 종" sub="곧 열려요" position={[-3.7, 0, 6.3]} rotationY={0.3} />
         <DragControls />
-        {debug && <PerfProbe target={overlay} quality={quality} />}
+        {/* 미리보기는 화질 자동 조정을 안 하므로 quality 를 넘기지 않음 → "자동 화질" 줄 없음 */}
+        {debug && <PerfProbe target={overlay} />}
       </Canvas>
       {debug && <PerfOverlay ref={overlay} />}
     </>
