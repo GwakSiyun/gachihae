@@ -1,6 +1,7 @@
 -- 같이해맞이 소원 등불 — 소원 전용 Neon 프로젝트 (의견 feedback 테이블과 다른 DB)
 -- Neon 콘솔 SQL Editor 에서 한 번 실행한다. 여러 번 실행해도 안전하다.
--- 쓰기는 서버(Server Action)에서만. 접속 정보는 서버 전용 환경변수 WISHES_DATABASE_URL.
+-- 쓰기는 서버(Server Action)에서만. 접속 정보는 서버 전용 환경변수 WISHES_DATABASE_DATABASE_URL (Vercel Neon 연결, prefix WISHES_DATABASE).
+-- 2026-12-01 새 Neon 프로젝트(gachihae-wishes, 싱가포르)에 실행함.
 
 create table if not exists wishes (
   id            bigint      generated always as identity primary key,
