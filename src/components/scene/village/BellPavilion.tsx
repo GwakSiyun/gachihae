@@ -9,7 +9,7 @@ import { BackSide, Object3D, type InstancedMesh } from "three";
 import BronzeBell from "./BronzeBell";
 import StoneLantern from "./StoneLantern";
 import Glow from "./Glow";
-import { makeRoofGeometry, type RoofShape } from "./roofGeometry";
+import { makeRoofGeometry, ridgeLength, type RoofShape } from "./roofGeometry";
 
 const C = {
   snow: "#eee9fb",
@@ -189,7 +189,8 @@ function Roof(): React.ReactNode {
   const tiles = useMemo(() => makeRoofGeometry(ROOF, 14), []);
   // 같은 곡면의 안쪽 82%를 살짝 띄워 눈으로 덮음
   const snow = useMemo(() => makeRoofGeometry(ROOF, 12, 0.82, 0.08), []);
-  const ridgeLen = ROOF.width * ROOF.ridge * 2 + 0.6;
+  // 지붕 꼭대기 평평한 구간과 같은 길이 → 양 끝 장식이 지붕 위에 붙음
+  const ridgeLen = ridgeLength(ROOF);
   const top = ROOF_Y + ROOF.height;
   return (
     <group>

@@ -20,6 +20,14 @@ export interface RoofShape {
   curve: number;
 }
 
+/**
+ * 용마루(지붕 꼭대기 평평한 선)의 실제 길이 — 처마 가로폭의 절반 × ridge 비율 × 양쪽.
+ * (예전엔 절반이 아니라 전체 폭으로 계산해 두 배 길어져, 지붕 밖으로 삐져나와 떠 보였다)
+ */
+export function ridgeLength(shape: RoofShape): number {
+  return (shape.width / 2) * shape.ridge * 2;
+}
+
 /** (u, v) 위치의 지붕 높이 — 처마 가장자리 0, 용마루 height, 귀퉁이는 cornerLift 만큼 더 들림 */
 export function roofHeight(u: number, v: number, shape: RoofShape): number {
   const au = Math.min(1, Math.abs(u));
