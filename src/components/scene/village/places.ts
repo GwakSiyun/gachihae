@@ -1,11 +1,40 @@
 // 마을 장소 배치 — 순수 데이터·함수 (테스트 대상). 장소는 PR 하나에 하나씩 추가한다.
 // 좌표: (x, z), -z 가 북쪽. 광장(PLAZA)에서 각 장소로 돌길이 난다.
+// 배치는 사용자 콘셉트 이미지 기준 (2026-12-01 확정):
+//   맨 뒤 가운데 보신각 / 광장과 보신각 사이를 가로지르는 강+다리(다음 PR) / 오른쪽 가운데 소원등 날리기
+//   맨 앞 가운데 돌 광장 / 왼쪽 앞 부적 상점·오른쪽 앞 떡국 가게(나중 버전, 자리만 비워 둠)
 import { PLAZA } from "./ground";
 
 export type Vec2 = readonly [number, number];
 
-/** 소원등 날리기 광장 — 광장 오른쪽 뒤. v1 에서 유일하게 열린 장소 */
-export const SKY_DECK = { center: [6.5, -11] as Vec2, radius: 3.2, height: 0.5 };
+/** 소원등 날리기 광장 — 오른쪽 가운데. v1 에서 유일하게 열린 장소 */
+export const SKY_DECK = { center: [10, -8] as Vec2, radius: 3.6, height: 0.5 };
+
+/** 나중 버전 자리 (지금은 비워 둠 — 나무·석등도 여기엔 안 놓음) */
+export const RESERVED_SPOTS = {
+  charmShop: [-11, 1] as Vec2, // 부적 상점 (v4)
+  foodStall: [11, 2] as Vec2, // 떡국·만두 (여유 있으면)
+};
+
+/**
+ * 보신각 자리 — 맨 뒤 정가운데. 계단(앞)이 +z(카메라 쪽). 광장과 보신각 사이로 강이 지나갈 자리를 둔다.
+ * footprint: 보신각 모델 기준 아래 기단 가로 10.4·세로 8.6, 계단 앞끝 +5.65, 석등·팻말 +6.3 (BellPavilion·BosingakPlace)
+ */
+export const BELL_PLACE = {
+  center: [0, -22] as Vec2,
+  halfWidth: 5.2,
+  halfDepth: 4.3,
+  /** 계단 맨 아래 앞끝 (보신각 중심 기준 +z) */
+  stairsFront: 5.65,
+  /** 석등·팻말이 서는 줄 (보신각 중심 기준 +z) */
+  frontRow: 6.3,
+};
+
+/** 가운데 광장 가장자리 → 보신각 계단 앞 돌길 */
+export function bellPath(): PathSegment {
+  const front: Vec2 = [BELL_PLACE.center[0], BELL_PLACE.center[1] + BELL_PLACE.stairsFront];
+  return pathBetween(PLAZA.center, PLAZA.radius, front, 0);
+}
 
 /** 두 점 사이 돌길 — 가운데 위치·방향·길이 */
 export interface PathSegment {
