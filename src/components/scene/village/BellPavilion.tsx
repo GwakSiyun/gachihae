@@ -1,7 +1,7 @@
 "use client";
 
 // 보신각 — 사진(사용자 콘셉트 이미지)의 종각을 기본 도형으로 옮긴 것. 외부 3D 파일·라이선스 대상 없음.
-// 구성: 2단 돌 기단(눈) · 앞 계단 · 난간(눈 모자) · 붉은 기둥 4개(네 모서리) · 단청 띠 · 곡선 기와지붕(추녀 들림)+눈 · 용마루 · 범종(BronzeBell.tsx)·당목 · 처마 등 4개 · 계단 앞 석등 2개
+// 구성: 2단 돌 기단(눈) · 앞 계단 · 난간(눈 모자) · 붉은 기둥 4개(네 모서리) · 단청 띠 · 곡선 기와지붕(추녀 들림, 면마다 눈/기와 색) · 낮은 곡선 용마루+눈 · 범종(BronzeBell.tsx)·당목 · 처마 등 4개 · 계단 앞 석등 2개
 // 원점 = 기단 앞 가운데 바닥이 아니라 "건물 중심 바닥". 앞(계단) 쪽이 +z.
 // 성능: 반복 부품(기둥·난간 기둥·눈 모자)은 인스턴싱, 진짜 조명 없음(불빛은 Glow 셰이더)
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -9,14 +9,22 @@ import { BackSide, Object3D, type InstancedMesh } from "three";
 import BronzeBell from "./BronzeBell";
 import StoneLantern from "./StoneLantern";
 import Glow from "./Glow";
-import { makeRoofGeometry, type RoofShape } from "./roofGeometry";
+import {
+  makeRidgeCapGeometry,
+  makeRidgeGeometry,
+  makeRoofGeometry,
+  makeSnowyRoofGeometry,
+  ridgeLength,
+  type RidgeShape,
+  type RoofShape,
+} from "./roofGeometry";
 
 const C = {
   snow: "#eee9fb",
   stone: "#9a92b9",
   stoneDark: "#756e98",
   roof: "#2c3566",
-  roofDark: "#222a52",
+  ridge: "#454c7c", // 용마루 — 기와보다 조금 밝은 회청색 (실제 보신각 사진처럼 너무 검지 않게)
   pillar: "#a43a2d",
   dancheong: "#3d7a66",
   dancheongRed: "#b4483a",
@@ -29,6 +37,8 @@ const C = {
 const BASE_TOP = 1.9; // 마루 높이
 const ROOF_Y = 5.15; // 처마 높이
 const ROOF: RoofShape = { width: 9.6, depth: 7, height: 2.1, ridge: 0.42, cornerLift: 0.95, curve: 1.7 };
+/** 용마루 곡선 — 길이는 지붕 꼭대기 평평한 구간과 같게 */
+const RIDGE: RidgeShape = { length: ridgeLength(ROOF), baseHeight: 0.18, rise: 0.2, thickness: 0.3 };
 
 /** 같은 상자를 여러 위치에 — 인스턴싱 (n개여도 한 번에 그림) */
 function useInstances(spots: readonly (readonly [number, number, number])[]): React.RefObject<InstancedMesh | null> {
@@ -186,38 +196,28 @@ function PillarsAndFrame(): React.ReactNode {
 }
 
 function Roof(): React.ReactNode {
-  const tiles = useMemo(() => makeRoofGeometry(ROOF, 14), []);
-  // 같은 곡면의 안쪽 82%를 살짝 띄워 눈으로 덮음
-  const snow = useMemo(() => makeRoofGeometry(ROOF, 12, 0.82, 0.08), []);
-  const ridgeLen = ROOF.width * ROOF.ridge * 2 + 0.6;
-  const top = ROOF_Y + ROOF.height;
+  // 한 장의 곡면에 면마다 눈/기와 색 — 처마 둘레만 기와 띠가 보임 (겹친 판이 서로 뚫고 나오지 않음)
+  const surface = useMemo(() => makeSnowyRoofGeometry(ROOF, 14, 0.8, C.snow, C.roof), []);
+  const underside = useMemo(() => makeRoofGeometry(ROOF, 14), []);
+  const ridge = useMemo(() => makeRidgeGeometry(RIDGE), []);
+  const ridgeSnow = useMemo(() => makeRidgeCapGeometry(RIDGE, 0.07), []);
+  const ridgeBase = ROOF_Y + ROOF.height - 0.04; // 바닥을 지붕 꼭대기에 살짝 묻어 틈이 안 보이게
   return (
     <group>
-      {/* 윗면 기와 + 아랫면(처마 밑) 단청 초록 — 같은 곡면을 앞·뒷면 다른 색으로 */}
-      <mesh geometry={tiles} position={[0, ROOF_Y, 0]}>
-        <meshLambertMaterial color={C.roof} flatShading />
+      <mesh geometry={surface} position={[0, ROOF_Y, 0]}>
+        <meshLambertMaterial vertexColors flatShading />
       </mesh>
-      <mesh geometry={tiles} position={[0, ROOF_Y - 0.02, 0]}>
+      {/* 처마 밑 단청 초록 — 같은 곡면의 뒷면 */}
+      <mesh geometry={underside} position={[0, ROOF_Y - 0.02, 0]}>
         <meshLambertMaterial color={C.dancheong} side={BackSide} />
       </mesh>
-      <mesh geometry={snow} position={[0, ROOF_Y, 0]}>
-        <meshLambertMaterial color={C.snow} flatShading />
+      {/* 용마루: 낮게, 양 끝만 살짝 휘어 오름 + 곡선을 따라 얹은 눈 (끝 장식 없음) */}
+      <mesh geometry={ridge} position={[0, ridgeBase, 0]}>
+        <meshLambertMaterial color={C.ridge} flatShading />
       </mesh>
-      {/* 용마루 + 양 끝 장식 + 눈 */}
-      <mesh position={[0, top + 0.12, 0]}>
-        <boxGeometry args={[ridgeLen, 0.3, 0.36]} />
-        <meshLambertMaterial color={C.roofDark} />
-      </mesh>
-      <mesh position={[0, top + 0.3, 0]}>
-        <boxGeometry args={[ridgeLen - 0.2, 0.08, 0.3]} />
+      <mesh geometry={ridgeSnow} position={[0, ridgeBase, 0]}>
         <meshLambertMaterial color={C.snow} />
       </mesh>
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[s * (ridgeLen / 2), top + 0.4, 0]} rotation={[0, 0, s * -0.25]}>
-          <boxGeometry args={[0.3, 0.7, 0.32]} />
-          <meshLambertMaterial color={C.roofDark} />
-        </mesh>
-      ))}
     </group>
   );
 }
