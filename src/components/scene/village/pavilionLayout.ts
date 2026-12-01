@@ -3,7 +3,8 @@ import { roofHeight, type RoofShape } from "./roofGeometry";
 
 export const BASE_TOP = 1.9; // 마루 높이
 export const ROOF_Y = 5.15; // 처마 높이
-export const ROOF: RoofShape = { width: 9.6, depth: 7, height: 2.1, ridge: 0.42, cornerLift: 0.95, curve: 1.7 };
+// cornerLift 0.95 → 0.5: 추녀가 너무 휘어 올라 보여 한국 처마처럼 완만하게
+export const ROOF: RoofShape = { width: 9.6, depth: 7, height: 2.1, ridge: 0.42, cornerLift: 0.5, curve: 1.7 };
 
 export const PILLAR_RADIUS = 0.27;
 /** 네 모서리 기둥 (x, z) */

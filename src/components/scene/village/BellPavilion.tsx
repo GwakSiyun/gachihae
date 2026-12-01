@@ -35,7 +35,8 @@ const C = {
 };
 
 /** 용마루 곡선 — 길이는 지붕 꼭대기 평평한 구간과 같게 */
-const RIDGE: RidgeShape = { length: ridgeLength(ROOF), baseHeight: 0.18, rise: 0.2, thickness: 0.3 };
+// 양 끝 휘어 오름은 0.05 — 거의 평평하고 끝만 살짝 들림 (실제 보신각 용마루처럼)
+const RIDGE: RidgeShape = { length: ridgeLength(ROOF), baseHeight: 0.18, rise: 0.05, thickness: 0.3 };
 
 /** 같은 상자를 여러 위치에 — 인스턴싱 (n개여도 한 번에 그림) */
 function useInstances(spots: readonly (readonly [number, number, number])[]): React.RefObject<InstancedMesh | null> {
