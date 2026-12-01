@@ -1,7 +1,7 @@
 "use client";
 
 // 새벽 눈 마을 — v1 메인 장면 (카메라 고정, v2 부터 캐릭터를 따라가는 3인칭)
-// 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 소원등 광장(SkyDeck) + 보신각(BosingakPlace) + 강·다리 + 떠오르는 장식 등불 1개
+// 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 소원등 광장(SkyDeck) + 보신각(BosingakPlace) + 강·다리 + 눈 소나무·길가 석등(바닥 불빛) + 떠오르는 장식 등불 1개
 // 장소(보신각·소원등 광장 등)는 다음 PR들에서 하나씩 올린다
 // 성능 원칙: 그림자 없음 · 텍스처·이미지 파일 없음(빛 번짐도 셰이더 계산) · 조명 2개 · 픽셀 비율 최대 1.5, 느리면 1로 자동
 // 에셋은 전부 코드로 만든 기본 도형 — 외부 3D 파일·라이선스 대상 없음
@@ -25,6 +25,8 @@ import { cameraFovFor } from "./village/camera";
 import BosingakPlace from "./village/BosingakPlace";
 import SkyDeck from "./village/SkyDeck";
 import ArchBridge from "./village/ArchBridge";
+import PathLanterns from "./village/PathLanterns";
+import SnowPines from "./village/SnowPines";
 import River from "./village/River";
 import { BELL_PLACE, BELL_TERRACE, SKY_DECK } from "./village/places";
 import { bellPathAroundBridge } from "./village/riverLayout";
@@ -385,6 +387,8 @@ export default function VillageScene(): React.ReactNode {
         <Ridges />
         <VillageGround />
         <SkyDeck />
+        <SnowPines />
+        <PathLanterns />
         <River />
         <ArchBridge />
         <BellPath />
