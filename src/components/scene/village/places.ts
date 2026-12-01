@@ -103,6 +103,38 @@ export function deckFencePosts(count: number, gap: number): Vec2[] {
   return posts;
 }
 
+/**
+ * 울타리 가로대 — 이웃한 기둥 사이를 잇는 선분들. 입구(기둥이 빠진 틈)는 잇지 않는다.
+ * posts 는 deckFencePosts 결과(각도 순서). 반환: 가운데·방향·길이
+ */
+export function deckFenceRails(posts: readonly Vec2[]): PathSegment[] {
+  const rails: PathSegment[] = [];
+  if (posts.length < 2) return rails;
+  const [cx, cz] = SKY_DECK.center;
+  const angleOf = ([x, z]: Vec2): number => Math.atan2(z - cz, x - cx);
+  // 기둥 사이 보통 간격 = 가장 흔한(가장 작은) 각도 차
+  const steps: number[] = [];
+  for (let i = 0; i < posts.length; i++) {
+    const a = posts[i];
+    const b = posts[(i + 1) % posts.length];
+    if (!a || !b) continue;
+    const d = angleOf(b) - angleOf(a);
+    steps.push(((d % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2));
+  }
+  const normal = Math.min(...steps);
+  for (let i = 0; i < posts.length; i++) {
+    const a = posts[i];
+    const b = posts[(i + 1) % posts.length];
+    const step = steps[i];
+    if (!a || !b || step === undefined) continue;
+    if (step > normal * 1.5) continue; // 입구 틈
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    rails.push({ center: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], rotationY: Math.atan2(dx, dz), length: Math.hypot(dx, dz) });
+  }
+  return rails;
+}
+
 /** 돌 광장 가장자리 → 소원등 광장 계단 맨 아래 돌길 */
 export function deckPath(): PathSegment {
   return pathBetween(PLAZA.center, PLAZA.radius, SKY_DECK.center, SKY_DECK.radius + deckStairsLength());
