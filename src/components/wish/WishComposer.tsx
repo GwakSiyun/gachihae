@@ -4,11 +4,12 @@
 // 저장은 Server Action(sendWishAction)이 한다. 브라우저는 DB 에 직접 닿지 않음.
 // 이 창의 글자 수 안내는 편의용이고, 길이·금지어·개인정보·도배 검사는 서버가 다시 해서 최종 결정한다.
 // (금지어 목록은 브라우저로 보내지 않으려고 여기서 검사하지 않음)
-// 등불이 하늘로 올라가는 모습은 다음 단계(등불 화면)에서 붙는다 — 지금은 저장 결과만 알려 줌
-import { useActionState, useEffect, useId, useRef, useState } from "react";
+// 저장되면 3D 장면에 알려 내 등불이 소원등 광장에서 떠오르고, 작성 창은 잠깐 결과를 보여 준 뒤 저절로 닫힌다
+import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { sendWishAction, type SendWishState } from "@/app/wishActions";
 import { LANTERN_COLOR_INFO, countChars } from "@/lib/wishes/lanternColors";
+import { emitWishSent } from "@/lib/wishes/wishEvents";
 import { MAX_WISH_LENGTH, type LanternColor } from "@/lib/wishes/rules";
 
 const INITIAL: SendWishState = { status: "idle" };
@@ -41,6 +42,19 @@ function WishForm({ onClose }: { onClose: () => void }): React.ReactNode {
   useEffect((): void => {
     if (sourceRef.current) sourceRef.current.value = new URLSearchParams(window.location.search).get("from") ?? "";
   }, []);
+
+  // 저장 성공 → 장면에 알림(내 등불 떠오르기) + 1.6초 뒤 창 닫기 (떠오르는 모습을 보게)
+  const sentWish = state.status === "sent" ? state.wish : null;
+  const announced = useRef<number | null>(null);
+  useEffect((): (() => void) | void => {
+    if (!sentWish) return;
+    if (announced.current !== sentWish.id) {
+      announced.current = sentWish.id; // 같은 소원은 한 번만 알림
+      emitWishSent(sentWish);
+    }
+    const timer = window.setTimeout(onClose, 1600);
+    return (): void => window.clearTimeout(timer);
+  }, [sentWish, onClose]);
 
   if (state.status === "sent") {
     return (
@@ -160,10 +174,10 @@ export default function WishComposer(): React.ReactNode {
   const [formKey, setFormKey] = useState<number>(0);
   const titleId = useId();
 
-  const close = (): void => {
+  const close = useCallback((): void => {
     setOpen(false);
     setFormKey((k) => k + 1);
-  };
+  }, []);
 
   return (
     <>

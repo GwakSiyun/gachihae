@@ -1,15 +1,33 @@
 import SceneLoader from "@/components/scene/SceneLoader";
 import WishComposer from "@/components/wish/WishComposer";
+import { listVisibleWishes } from "@/lib/wishes/repository";
+import type { PublicWish } from "@/lib/wishes/types";
+
+/**
+ * 하늘에 띄울 최근 소원 (서버에서 읽어 3D 장면에 props 로 넘김 — 브라우저는 DB 에 닿지 않음).
+ * listVisibleWishes 는 1분 단위 캐시 + 새 소원 때 바로 갱신. 비공개 소원은 글 없이 등불만.
+ * DB 를 못 읽으면 빈 하늘 (가짜 등불을 만들지 않음) — 원인은 서버 로그에 남김
+ */
+async function skyWishes(): Promise<PublicWish[]> {
+  try {
+    return await listVisibleWishes("sky");
+  } catch (error) {
+    console.error("[sky] 소원 목록을 읽지 못했어요", error);
+    return [];
+  }
+}
 
 // Server Component — 글자(제목)는 서버에서 렌더, 3D 장면·소원 쓰기만 client 잎사귀
-export default function Home(): React.ReactNode {
+export default async function Home(): Promise<React.ReactNode> {
+  const wishes = await skyWishes();
   return (
     <main className="sky-fallback relative h-dvh w-full overflow-hidden">
-      <SceneLoader />
+      <SceneLoader wishes={wishes} />
 
-      <header className="pointer-events-none absolute inset-x-0 top-0 px-6 pt-[max(env(safe-area-inset-top),1.5rem)] text-center">
-        <h1 className="text-3xl font-bold tracking-tight drop-shadow">같이해맞이</h1>
-        <p className="mt-1 text-sm text-sub">새해 소원 등불 날리기 · 온라인 해맞이</p>
+      {/* 제목은 왼쪽 위에 작게 (콘셉트 이미지처럼) — 가운데 위 하늘은 등불이 보이게 비움 */}
+      <header className="pointer-events-none absolute left-0 top-0 pl-[max(env(safe-area-inset-left),1rem)] pt-[max(env(safe-area-inset-top),0.9rem)]">
+        <h1 className="text-xl font-bold tracking-tight drop-shadow">같이해맞이</h1>
+        <p className="mt-0.5 text-[11px] text-sub drop-shadow">새해 소원 등불 날리기 · 온라인 해맞이</p>
       </header>
 
       <WishComposer />
