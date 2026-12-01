@@ -43,7 +43,8 @@ export function roofHeight(u: number, v: number, shape: RoofShape): number {
   const av = Math.min(1, Math.abs(v));
   const edge = roofEdge(u, v, shape); // 0 = 용마루, 1 = 처마
   const body = shape.height * Math.pow(1 - edge, shape.curve);
-  const lift = shape.cornerLift * Math.pow(au * av, 3);
+  // 귀퉁이로 갈수록 서서히 들림 (제곱 — 세제곱이면 끝에서만 갈고리처럼 확 꺾여 중국식 처마처럼 보였다)
+  const lift = shape.cornerLift * Math.pow(au * av, 2);
   return body + lift;
 }
 
