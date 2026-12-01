@@ -9,12 +9,13 @@ import { deckPathAroundStream, deckStoneBridge } from "./riverLayout";
 import { Stairs } from "./Terrace";
 import Signpost from "./Signpost";
 import StoneLantern from "./StoneLantern";
+import { PALETTE } from "./palette";
 
-const STONE = "#9a92b9";
-const STONE_EDGE = "#7c75a0";
-const PATH = "#8a83ab";
-const SNOW = "#eee9fb";
-const WOOD = "#7a4a33";
+const STONE = PALETTE.stone;
+const STONE_EDGE = PALETTE.stoneDark;
+const PATH = PALETTE.path;
+const SNOW = PALETTE.snow;
+const WOOD = PALETTE.wood;
 
 const FENCE_COUNT = 18;
 const FENCE_GAP = 0.45; // 입구 쪽 비우는 폭(라디안, 한쪽)

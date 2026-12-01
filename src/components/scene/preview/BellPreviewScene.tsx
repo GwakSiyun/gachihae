@@ -72,12 +72,12 @@ export default function BellPreviewScene(): React.ReactNode {
       >
         <fog attach="fog" args={["#5a4a86", 24, 70]} />
         {/* 라벤더 하늘빛 + 해 뜨는 쪽(앞 오른쪽)에서 오는 주황빛 — 그림자 없이 방향만 */}
-        <hemisphereLight args={["#c3b9f0", "#4a3f6e", 2.6]} />
+        <hemisphereLight args={["#e2e4ff", "#5d5878", 2.4]} />
         <directionalLight color="#ffb27a" intensity={1.3} position={[12, 8, 10]} />
         {/* 눈 바닥 */}
         <mesh position={[0, -0.05, 0]}>
           <cylinderGeometry args={[26, 26, 0.1, 24]} />
-          <meshLambertMaterial color="#e6e0f7" />
+          <meshLambertMaterial color="#e6e4f0" />
         </mesh>
         <BosingakPlace />
         <DragControls />

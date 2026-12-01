@@ -5,11 +5,12 @@
 // 글자 면은 조명 영향 없이(MeshBasic) 그려 어두운 새벽에도 읽히게, 나머지 나무는 조명 받음
 import { useEffect, useMemo } from "react";
 import { CanvasTexture } from "three";
+import { PALETTE } from "./palette";
 
 const WOOD = "#7a4a2e";
 const WOOD_DARK = "#4f2f1e";
 const POST = "#3d2618";
-const SNOW = "#eee9fb";
+const SNOW = PALETTE.snow;
 const FONT = '"Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif';
 
 // 사람 키(약 1.7m) 기준 작은 팻말 — 판 1.75×0.8m, 기둥 1.7m (예전 2.4×1.1m·2.3m 는 너무 컸음)

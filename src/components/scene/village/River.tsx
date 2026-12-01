@@ -6,8 +6,9 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BufferGeometry, DoubleSide, Float32BufferAttribute, type ShaderMaterial } from "three";
 import { RIVER_BANK, RIVER_CURVE, RIVER_WIDTH } from "./riverLayout";
+import { PALETTE } from "./palette";
 
-const BANK = "#6f6890";
+const BANK = PALETTE.riverBank;
 
 /** 가운데 선 양옆으로 half 만큼 벌린 띠 (uv.y = 강 따라 0→1) */
 function makeRibbon(half: number, y: number): BufferGeometry {

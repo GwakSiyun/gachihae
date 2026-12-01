@@ -3,11 +3,12 @@
 // 돌 축대·계단 — 마을 공용 (보신각 축대, 소원등 광장 계단 등). 기본 도형, 외부 파일 없음
 // 계단은 로컬 z=0 이 윗단(축대 가장자리), +z 로 갈수록 내려가 바닥에 닿는다.
 import { STEP, stepsFor } from "./places";
+import { PALETTE } from "./palette";
 
-const STONE = "#9a92b9";
-const STONE_DARK = "#7c75a0";
-const CAP = "#b3acd0";
-const SNOW = "#eee9fb";
+const STONE = PALETTE.stone;
+const STONE_DARK = PALETTE.stoneDark;
+const CAP = PALETTE.stoneCap;
+const SNOW = PALETTE.snow;
 
 interface StairsProps {
   /** 오를 높이 */

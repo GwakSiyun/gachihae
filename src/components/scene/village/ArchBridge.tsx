@@ -5,10 +5,11 @@
 // 길이 방향 = z (돌 광장 → 보신각). 외부 파일 없음
 import { useMemo } from "react";
 import { bridge, bridgeArchY } from "./riverLayout";
+import { PALETTE } from "./palette";
 
 const PLANK = "#8a5a3a";
 const RAIL = "#b0402f";
-const SNOW = "#eee9fb";
+const SNOW = PALETTE.snow;
 const PEAK = 0.9; // 아치 가운데 높이
 const PLANKS = 11;
 const POSTS = 6;
