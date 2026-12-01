@@ -1,7 +1,7 @@
 "use client";
 
 // 새벽 눈 마을 — v1 메인 장면 (카메라 고정, v2 부터 캐릭터를 따라가는 3인칭)
-// 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 떠오르는 장식 등불 1개
+// 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 소원등 광장(SkyDeck) + 떠오르는 장식 등불 1개
 // 장소(보신각·소원등 광장 등)는 다음 PR들에서 하나씩 올린다
 // 성능 원칙: 그림자 없음 · 텍스처·이미지 파일 없음(빛 번짐도 셰이더 계산) · 조명 2개 · 픽셀 비율 최대 1.5, 느리면 1로 자동
 // 에셋은 전부 코드로 만든 기본 도형 — 외부 3D 파일·라이선스 대상 없음
@@ -22,7 +22,8 @@ import PerfOverlay, { PerfProbe, type PerfOverlayHandle, type QualityStatus } fr
 import { MEASURE_SECONDS, WARMUP_SECONDS, nextDpr, startDpr } from "./quality";
 import VillageGround from "./village/VillageGround";
 import { cameraFovFor } from "./village/camera";
-import { PLAZA } from "./village/ground";
+import SkyDeck from "./village/SkyDeck";
+import { SKY_DECK } from "./village/places";
 
 const SKY_TOP = new Color("#0b1530");
 const SKY_MID = new Color("#26306a");
@@ -195,8 +196,8 @@ const glowFragment = /* glsl */ `
   }
 `;
 
-/** 장식 등불은 광장 가운데에서 출발 (누군가의 소원이 아님 — 실제 소원 등불은 소원 화면 PR에서) */
-const LANTERN_START = new Vector3(PLAZA.center[0] + 0.5, 0.6, PLAZA.center[1]);
+/** 장식 등불은 소원등 날리기 광장 가운데에서 출발 (누군가의 소원이 아님 — 실제 소원 등불은 소원 화면 PR에서) */
+const LANTERN_START = new Vector3(SKY_DECK.center[0], SKY_DECK.height + 0.4, SKY_DECK.center[1]);
 const LANTERN_RISE_SECONDS = 16;
 
 /** 등불 1개 — 언덕에서 천천히 떠올라 하늘로. 테스트용이라 끝나면 다시 처음부터 */
@@ -341,6 +342,7 @@ export default function VillageScene(): React.ReactNode {
         <Stars />
         <Ridges />
         <VillageGround />
+        <SkyDeck />
         <Lantern />
         <CameraRig />
         <AdaptiveDpr statusRef={quality} />

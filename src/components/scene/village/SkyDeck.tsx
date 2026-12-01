@@ -1,0 +1,92 @@
+"use client";
+
+// 소원등 날리기 광장 — 둥근 돌 단(눈) + 나무 울타리(눈 모자, 입구는 비움) + 가운데 광장에서 오는 돌길 + 입구 석등 2개 + 팻말
+// 외부 3D 파일 없음. 울타리 기둥·눈 모자는 인스턴싱
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { Object3D, type InstancedMesh } from "three";
+import { PLAZA } from "./ground";
+import { SKY_DECK, deckEntranceLanterns, deckFencePosts, pathBetween } from "./places";
+import Signpost from "./Signpost";
+import StoneLantern from "./StoneLantern";
+
+const STONE = "#9a92b9";
+const STONE_EDGE = "#7c75a0";
+const PATH = "#8a83ab";
+const SNOW = "#eee9fb";
+const WOOD = "#7a4a33";
+
+const FENCE_COUNT = 18;
+const FENCE_GAP = 0.45; // 입구 쪽 비우는 폭(라디안, 한쪽)
+const POST_H = 0.7;
+
+function useInstances(spots: readonly (readonly [number, number, number])[]): React.RefObject<InstancedMesh | null> {
+  const ref = useRef<InstancedMesh>(null);
+  useLayoutEffect((): void => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    const o = new Object3D();
+    spots.forEach(([x, y, z], i) => {
+      o.position.set(x, y, z);
+      o.updateMatrix();
+      mesh.setMatrixAt(i, o.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+  }, [spots]);
+  return ref;
+}
+
+export default function SkyDeck(): React.ReactNode {
+  const [cx, cz] = SKY_DECK.center;
+  const top = SKY_DECK.height;
+  const path = useMemo(() => pathBetween(PLAZA.center, PLAZA.radius, SKY_DECK.center, SKY_DECK.radius), []);
+  const posts = useMemo(
+    () => deckFencePosts(FENCE_COUNT, FENCE_GAP).map(([x, z]): [number, number, number] => [x, top + POST_H / 2, z]),
+    [top],
+  );
+  const caps = useMemo(() => posts.map(([x, y, z]): [number, number, number] => [x, y + POST_H / 2 + 0.04, z]), [posts]);
+  const postRef = useInstances(posts);
+  const capRef = useInstances(caps);
+  const lanterns = useMemo(() => deckEntranceLanterns(), []);
+  // 팻말: 왼쪽 석등 옆 바깥, 카메라(+z) 쪽을 보게
+  const sign = useMemo((): [number, number, number] => {
+    const [lx, lz] = lanterns[0];
+    return [lx - 1.6, 0, lz + 0.6];
+  }, [lanterns]);
+
+  return (
+    <group>
+      {/* 가운데 광장 → 소원등 광장 돌길 */}
+      <mesh position={[path.center[0], 0.05, path.center[1]]} rotation={[0, path.rotationY, 0]}>
+        <boxGeometry args={[1.5, 0.06, path.length]} />
+        <meshLambertMaterial color={PATH} />
+      </mesh>
+      {/* 둥근 돌 단: 테두리 + 윗면 눈 */}
+      <mesh position={[cx, top / 2, cz]}>
+        <cylinderGeometry args={[SKY_DECK.radius, SKY_DECK.radius + 0.25, top, 18]} />
+        <meshLambertMaterial color={STONE_EDGE} flatShading />
+      </mesh>
+      <mesh position={[cx, top + 0.02, cz]}>
+        <cylinderGeometry args={[SKY_DECK.radius - 0.05, SKY_DECK.radius - 0.05, 0.05, 18]} />
+        <meshLambertMaterial color={STONE} flatShading />
+      </mesh>
+      <mesh position={[cx, top + 0.05, cz]}>
+        <cylinderGeometry args={[SKY_DECK.radius * 0.55, SKY_DECK.radius * 0.6, 0.03, 18]} />
+        <meshLambertMaterial color={SNOW} />
+      </mesh>
+      {/* 울타리 기둥 + 눈 모자 */}
+      <instancedMesh ref={postRef} args={[undefined, undefined, posts.length]}>
+        <boxGeometry args={[0.16, POST_H, 0.16]} />
+        <meshLambertMaterial color={WOOD} />
+      </instancedMesh>
+      <instancedMesh ref={capRef} args={[undefined, undefined, caps.length]}>
+        <boxGeometry args={[0.24, 0.08, 0.24]} />
+        <meshLambertMaterial color={SNOW} />
+      </instancedMesh>
+      {/* 입구 석등 2개 */}
+      {lanterns.map(([x, z]) => (
+        <StoneLantern key={`${x}${z}`} position={[x, 0, z]} />
+      ))}
+      <Signpost title="소원등 날리기" sub="지금 열려 있어요!" position={sign} rotationY={-0.15} />
+    </group>
+  );
+}
