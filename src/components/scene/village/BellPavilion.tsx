@@ -1,7 +1,7 @@
 "use client";
 
 // 보신각 — 사진(사용자 콘셉트 이미지)의 종각을 기본 도형으로 옮긴 것. 외부 3D 파일·라이선스 대상 없음.
-// 구성: 2단 돌 기단(눈) · 앞 계단 · 난간(눈 모자) · 붉은 기둥 4개(네 모서리) · 단청 띠 · 곡선 기와지붕(추녀 들림, 면마다 눈/기와 색) · 낮은 곡선 용마루+눈 · 범종(BronzeBell.tsx)·당목 · 처마 등 4개 · 계단 앞 석등 2개
+// 구성: 2단 돌 기단(눈) · 앞 계단 · 난간(눈 모자) · 붉은 기둥 4개(네 모서리) · 단청 띠 · 곡선 기와지붕(추녀 들림, 면마다 눈/기와 색) · 낮은 곡선 용마루+눈 · 범종(BronzeBell.tsx)·당목 · 처마 등 4개(줄로 처마에 매달림) · 계단 앞 석등 2개
 // 원점 = 기단 앞 가운데 바닥이 아니라 "건물 중심 바닥". 앞(계단) 쪽이 +z.
 // 성능: 반복 부품(기둥·난간 기둥·눈 모자)은 인스턴싱, 진짜 조명 없음(불빛은 Glow 셰이더)
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -16,8 +16,8 @@ import {
   makeSnowyRoofGeometry,
   ridgeLength,
   type RidgeShape,
-  type RoofShape,
 } from "./roofGeometry";
+import { BASE_TOP, LAMP_RADIUS, LAMP_TOP_OFFSET, PILLAR_RADIUS, PILLAR_SPOTS, ROOF, ROOF_Y, eaveLamps } from "./pavilionLayout";
 
 const C = {
   snow: "#eee9fb",
@@ -34,9 +34,6 @@ const C = {
   lampBody: "#c4543b",
 };
 
-const BASE_TOP = 1.9; // 마루 높이
-const ROOF_Y = 5.15; // 처마 높이
-const ROOF: RoofShape = { width: 9.6, depth: 7, height: 2.1, ridge: 0.42, cornerLift: 0.95, curve: 1.7 };
 /** 용마루 곡선 — 길이는 지붕 꼭대기 평평한 구간과 같게 */
 const RIDGE: RidgeShape = { length: ridgeLength(ROOF), baseHeight: 0.18, rise: 0.2, thickness: 0.3 };
 
@@ -156,7 +153,7 @@ function PillarsAndFrame(): React.ReactNode {
   const pillars = useMemo((): [number, number, number][] => {
     const out: [number, number, number][] = [];
     // 네 모서리에만 (가운데가 트여 종이 잘 보이게)
-    for (const x of [-2.9, 2.9]) for (const z of [-2.1, 2.1]) out.push([x, BASE_TOP + pillarH / 2, z]);
+    for (const [x, z] of PILLAR_SPOTS) out.push([x, BASE_TOP + pillarH / 2, z]);
     return out;
   }, [pillarH]);
   const ref = useInstances(pillars);
@@ -164,7 +161,7 @@ function PillarsAndFrame(): React.ReactNode {
   return (
     <>
       <instancedMesh ref={ref} args={[undefined, undefined, pillars.length]}>
-        <cylinderGeometry args={[0.24, 0.27, pillarH, 10]} />
+        <cylinderGeometry args={[PILLAR_RADIUS - 0.03, PILLAR_RADIUS, pillarH, 10]} />
         <meshLambertMaterial color={C.pillar} />
       </instancedMesh>
       {/* 단청 띠: 초록 도리 + 붉은 선 */}
@@ -224,27 +221,31 @@ function Roof(): React.ReactNode {
 
 /** 처마 귀퉁이에 매단 등 4개 + 계단 앞 석등 2개 (색만 밝게 + 빛 번짐) */
 function Lamps(): React.ReactNode {
-  const hanging: [number, number, number][] = [
-    [-3.6, ROOF_Y - 0.55, 2.6],
-    [3.6, ROOF_Y - 0.55, 2.6],
-    [-3.6, ROOF_Y - 0.55, -2.6],
-    [3.6, ROOF_Y - 0.55, -2.6],
-  ];
+  const hanging = useMemo(() => eaveLamps(), []);
   const stone: [number, number, number][] = [
     [-2.4, 0, 6.3],
     [2.4, 0, 6.3],
   ];
   return (
     <>
-      {hanging.map(([x, y, z]) => (
+      {hanging.map(({ position: [x, y, z], cordLength }) => (
         <group key={`h${x}${z}`} position={[x, y, z]}>
           <mesh>
-            <cylinderGeometry args={[0.2, 0.2, 0.42, 8]} />
+            <cylinderGeometry args={[LAMP_RADIUS, LAMP_RADIUS, 0.42, 8]} />
             <meshBasicMaterial color={C.lamp} />
           </mesh>
           <mesh position={[0, 0.24, 0]}>
-            <cylinderGeometry args={[0.12, 0.22, 0.08, 8]} />
+            <cylinderGeometry args={[0.12, LAMP_RADIUS + 0.02, 0.08, 8]} />
             <meshLambertMaterial color={C.lampBody} />
+          </mesh>
+          <mesh position={[0, -0.25, 0]}>
+            <cylinderGeometry args={[0.03, 0.03, 0.1, 6]} />
+            <meshLambertMaterial color={C.lampBody} />
+          </mesh>
+          {/* 처마 밑까지 이어진 줄 */}
+          <mesh position={[0, LAMP_TOP_OFFSET + cordLength / 2, 0]}>
+            <cylinderGeometry args={[0.015, 0.015, cordLength, 4]} />
+            <meshLambertMaterial color="#2a2340" />
           </mesh>
           <Glow position={[0, 0, 0]} size={1.3} strength={0.75} />
         </group>
