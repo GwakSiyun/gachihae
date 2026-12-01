@@ -16,17 +16,21 @@ import {
 import type { MyWish, PublicWish } from "./types";
 
 /**
- * 소원 저장소 — 소원 전용 Neon 프로젝트 (WISHES_DATABASE_URL, 서버 전용). 테이블 정의는 db/wishes.sql.
+ * 소원 저장소 — 소원 전용 Neon 프로젝트 (서버 전용 환경변수). 테이블 정의는 db/wishes.sql.
+ * Vercel 의 Neon 연결이 prefix(WISHES_DATABASE) 뒤에 원래 이름(DATABASE_URL)을 붙여
+ * 실제 이름은 WISHES_DATABASE_DATABASE_URL 이 된다 (2026-12-01 연결 결과 확인).
  * 의견(feedback)은 다른 DB(DATABASE_URL)라 섞지 않는다.
  */
 
+const DB_URL_ENV = "WISHES_DATABASE_DATABASE_URL";
+
 export function hasWishesDb(): boolean {
-  return Boolean(process.env.WISHES_DATABASE_URL);
+  return Boolean(process.env[DB_URL_ENV]);
 }
 
 function db(): ReturnType<typeof neon> {
-  const url = process.env.WISHES_DATABASE_URL;
-  if (!url) throw new Error("WISHES_DATABASE_URL 이 설정되지 않았어요.");
+  const url = process.env[DB_URL_ENV];
+  if (!url) throw new Error(`${DB_URL_ENV} 이 설정되지 않았어요.`);
   return neon(url);
 }
 
