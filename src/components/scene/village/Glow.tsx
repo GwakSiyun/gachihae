@@ -1,9 +1,11 @@
 "use client";
 
 // 등 불빛 번짐 — 카메라를 늘 마주 보는 사각형에 원형 감쇠를 셰이더로 계산 (이미지 텍스처·진짜 조명 없음 → 폰에서 가벼움)
+// 섞기: 색은 뒤 화면에 더하고(빛), 투명도(알파)는 뒤 화면 그대로 둔다.
+// 예전 AdditiveBlending 은 알파까지 1로 덮어써서, 배경이 투명한 화면(미리보기 — CSS 하늘)에선 사각형 판이 검은 네모로 보였다.
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, Color, type Mesh } from "three";
+import { AddEquation, Color, CustomBlending, OneFactor, ZeroFactor, type Mesh } from "three";
 
 const vertex = /* glsl */ `
   varying vec2 vUv;
@@ -43,7 +45,12 @@ export default function Glow({ position, size = 1.2, color = "#ff9e4d", strength
         vertexShader={vertex}
         fragmentShader={fragment}
         uniforms={uniforms}
-        blending={AdditiveBlending}
+        blending={CustomBlending}
+        blendEquation={AddEquation}
+        blendSrc={OneFactor}
+        blendDst={OneFactor}
+        blendSrcAlpha={ZeroFactor}
+        blendDstAlpha={OneFactor}
         transparent
         depthWrite={false}
       />
