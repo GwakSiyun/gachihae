@@ -5,10 +5,14 @@
 import { useMemo } from "react";
 import { BufferGeometry, PlaneGeometry } from "three";
 import { PLAZA, groundHeight } from "./ground";
+import { PALETTE } from "./palette";
 
-const SNOW = "#e4e1f4";
-const STONE = "#9a92b9";
-const STONE_EDGE = "#7c75a0";
+const SNOW = PALETTE.snowShade;
+// 광장은 밝은 돌 + 눈 (예전 짙은 돌색은 넓은 눈밭 위에서 구멍처럼 보였다)
+const PAVING = PALETTE.paving;
+const PAVING_INNER = PALETTE.pavingInner;
+const STONE_EDGE = PALETTE.stoneDark;
+const SNOW_PATCH = PALETTE.snow;
 
 export default function VillageGround(): React.ReactNode {
   const geometry = useMemo((): BufferGeometry => {
@@ -30,14 +34,22 @@ export default function VillageGround(): React.ReactNode {
       <mesh geometry={geometry}>
         <meshLambertMaterial color={SNOW} flatShading />
       </mesh>
-      {/* 가운데 돌 광장: 테두리 돌 + 안쪽 (눈이 살짝 덮인 듯 밝게) */}
+      {/* 돌 광장: 테두리 돌 + 밝은 바닥돌 + 안쪽 고리 + 눈 쌓인 가운데 */}
       <mesh position={[PLAZA.center[0], 0.04, PLAZA.center[1]]}>
-        <cylinderGeometry args={[PLAZA.radius + 0.25, PLAZA.radius + 0.35, 0.08, 16]} />
+        <cylinderGeometry args={[PLAZA.radius + 0.25, PLAZA.radius + 0.35, 0.08, 24]} />
         <meshLambertMaterial color={STONE_EDGE} flatShading />
       </mesh>
       <mesh position={[PLAZA.center[0], 0.06, PLAZA.center[1]]}>
-        <cylinderGeometry args={[PLAZA.radius, PLAZA.radius, 0.08, 16]} />
-        <meshLambertMaterial color={STONE} flatShading />
+        <cylinderGeometry args={[PLAZA.radius, PLAZA.radius, 0.08, 24]} />
+        <meshLambertMaterial color={PAVING} flatShading />
+      </mesh>
+      <mesh position={[PLAZA.center[0], 0.105, PLAZA.center[1]]}>
+        <cylinderGeometry args={[PLAZA.radius * 0.62, PLAZA.radius * 0.62, 0.01, 24]} />
+        <meshLambertMaterial color={PAVING_INNER} />
+      </mesh>
+      <mesh position={[PLAZA.center[0], 0.115, PLAZA.center[1]]}>
+        <cylinderGeometry args={[PLAZA.radius * 0.38, PLAZA.radius * 0.42, 0.02, 24]} />
+        <meshLambertMaterial color={SNOW_PATCH} />
       </mesh>
     </>
   );

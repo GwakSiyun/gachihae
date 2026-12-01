@@ -4,10 +4,11 @@
 // 지붕돌은 4각뿔을 45° 돌려 아래 네모 칸과 모서리를 맞춘다 (예전엔 안 맞아서 모양이 어긋나 보였음)
 // 불빛은 진짜 조명 없이 밝은 색 + Glow 셰이더
 import Glow from "./Glow";
+import { PALETTE } from "./palette";
 
-const STONE = "#9a92b9";
-const STONE_DARK = "#7c75a0";
-const SNOW = "#eee9fb";
+const STONE = PALETTE.stone;
+const STONE_DARK = PALETTE.stoneDark;
+const SNOW = PALETTE.snow;
 const LAMP = "#ffcf7a";
 
 export default function StoneLantern({ position }: { position: readonly [number, number, number] }): React.ReactNode {

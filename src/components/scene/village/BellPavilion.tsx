@@ -18,11 +18,12 @@ import {
   type RidgeShape,
 } from "./roofGeometry";
 import { BASE_TOP, LAMP_RADIUS, LAMP_TOP_OFFSET, PILLAR_RADIUS, PILLAR_SPOTS, ROOF, ROOF_Y, eaveLamps } from "./pavilionLayout";
+import { PALETTE } from "./palette";
 
 const C = {
-  snow: "#eee9fb",
-  stone: "#9a92b9",
-  stoneDark: "#756e98",
+  snow: PALETTE.snow,
+  stone: PALETTE.stone,
+  stoneDark: PALETTE.stoneDark,
   roof: "#2c3566",
   ridge: "#454c7c", // 용마루 — 기와보다 조금 밝은 회청색 (실제 보신각 사진처럼 너무 검지 않게)
   pillar: "#a43a2d",

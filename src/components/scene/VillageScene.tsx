@@ -34,7 +34,7 @@ const SKY_TOP = new Color("#0b1530");
 const SKY_MID = new Color("#26306a");
 const SKY_HORIZON = new Color("#8a4f6a");
 const SKY_GLOW = new Color("#f29350");
-const FOG = "#3a3560";
+const FOG = "#5b5488"; // 예전 #3a3560 은 너무 어두워 먼 산·건물이 검게 물들었다
 
 // 마을을 비스듬히 내려다보는 고정 카메라 (콘셉트 이미지처럼 위에서 앞쪽으로)
 const CAMERA_POSITION = new Vector3(0, 8.5, 13);
@@ -130,25 +130,46 @@ function Stars(): React.ReactNode {
  * 예전 '먼 언덕 평면'은 뒤쪽 가장자리가 들려 보여 띠가 꼬인 것처럼 보였다 → 실루엣으로 교체.
  * 조명 없는 단색(MeshBasic) + 안개로 멀수록 흐리게 — 계산도 가장 싸다.
  */
-function makeRidge(width: number, segments: number, baseY: number, amplitude: number, seed: number): BufferGeometry {
+/**
+ * 먼 산줄기: 카메라를 마주 보는 세로 띠 (윗변만 들쭉날쭉). 위아래 3줄 — 꼭대기(눈) · 그 아래(바위) · 바닥.
+ * 꼭대기에서 바위로 색이 번져 "눈 덮인 봉우리"처럼 보인다. 조명 없는 단색(MeshBasic + 꼭짓점 색) — 가장 가벼움.
+ */
+function makeRidge(
+  width: number,
+  segments: number,
+  baseY: number,
+  amplitude: number,
+  seed: number,
+  snowColor: string,
+  rockColor: string,
+): BufferGeometry {
   const rand = seeded(seed);
-  const positions = new Float32Array((segments + 1) * 2 * 3);
+  const SNOW_DEPTH = 2.2;
+  const rows = 3;
+  const positions = new Float32Array((segments + 1) * rows * 3);
+  const colors = new Float32Array((segments + 1) * rows * 3);
+  const snow = new Color(snowColor);
+  const rock = new Color(rockColor);
   for (let i = 0; i <= segments; i++) {
     const x = -width / 2 + (width * i) / segments;
     const top = baseY + (Math.sin(i * 0.55 + seed) * 0.5 + 0.5) * amplitude + rand() * amplitude * 0.35;
-    positions.set([x, top, 0], i * 6);
-    positions.set([x, -4, 0], i * 6 + 3);
+    const k = i * rows * 3;
+    positions.set([x, top, 0, x, top - SNOW_DEPTH, 0, x, -4, 0], k);
+    colors.set([snow.r, snow.g, snow.b, rock.r, rock.g, rock.b, rock.r, rock.g, rock.b], k);
   }
   const index: number[] = [];
   for (let i = 0; i < segments; i++) {
-    const t0 = i * 2;
-    const b0 = t0 + 1;
-    const t1 = t0 + 2;
-    const b1 = t0 + 3;
-    index.push(t0, b0, t1, t1, b0, b1);
+    for (let r = 0; r < rows - 1; r++) {
+      const a = i * rows + r; // 이 열의 위
+      const b = a + 1; // 이 열의 아래
+      const c = a + rows; // 다음 열의 위
+      const d = c + 1; // 다음 열의 아래
+      index.push(a, b, c, c, b, d);
+    }
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(positions, 3));
+  g.setAttribute("color", new BufferAttribute(colors, 3));
   g.setIndex(index);
   return g;
 }
@@ -171,15 +192,16 @@ function BellPath(): React.ReactNode {
 /** 먼 능선 실루엣 2겹 — 마을 뒤(북쪽) 멀리 */
 function Ridges(): React.ReactNode {
   // 바닥(눈 언덕)이 끝나는 곳(z ≈ -63)보다 뒤에, 언덕 위로 솟게 높이를 잡음 — 예전엔 언덕에 묻혀 검은 조각만 보였다
-  const ridgeFar = useMemo(() => makeRidge(220, 34, 8, 10, 11), []);
-  const ridgeMid = useMemo(() => makeRidge(190, 30, 5, 7, 19), []);
+  // 라벤더빛 바위 + 눈 덮인 봉우리 (예전엔 거의 검은 실루엣이라 가까운 벽처럼 보였다)
+  const ridgeFar = useMemo(() => makeRidge(220, 34, 8, 10, 11, "#e6e1fa", "#8478ae"), []);
+  const ridgeMid = useMemo(() => makeRidge(190, 30, 5, 7, 19, "#dbd5f3", "#665c96"), []);
   return (
     <>
       <mesh geometry={ridgeFar} position={[0, 0, -92]}>
-        <meshBasicMaterial color="#3b2f5c" />
+        <meshBasicMaterial vertexColors />
       </mesh>
       <mesh geometry={ridgeMid} position={[0, 0, -74]}>
-        <meshBasicMaterial color="#2a2450" />
+        <meshBasicMaterial vertexColors />
       </mesh>
     </>
   );
@@ -355,8 +377,8 @@ export default function VillageScene(): React.ReactNode {
       >
         <fog attach="fog" args={[FOG, 30, 110]} />
         {/* three.js 조명은 물리 단위라 세기가 약 1/π로 들어감 → 예전 0.9는 언덕이 거의 검게 나왔다 */}
-        {/* 보신각 미리보기와 같은 조명 — 라벤더 하늘빛 + 앞 오른쪽에서 오는 주황 새벽빛 (예전엔 빛이 뒤에서 와 눈 바닥이 남색으로 어두웠음) */}
-        <hemisphereLight args={["#c3b9f0", "#4a3f6e", 2.6]} />
+        {/* 거의 흰 하늘빛 + 앞 오른쪽에서 오는 주황 새벽빛 — 눈은 희게, 돌은 회색으로 (예전 라벤더빛 조명은 모든 걸 보라로 물들였다) */}
+        <hemisphereLight args={["#e2e4ff", "#5d5878", 2.4]} />
         <directionalLight color="#ffb27a" intensity={1.3} position={[12, 8, 10]} />
         <Sky />
         <Stars />
