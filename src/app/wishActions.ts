@@ -5,7 +5,16 @@ import { updateTag } from "next/cache";
 import { getClientIds, hasHashSecret, readClientHash } from "@/lib/wishes/identity";
 import { NICKNAME_REJECT_MESSAGES, REJECT_MESSAGES, checkNickname, checkWish } from "@/lib/wishes/moderation";
 import { nicknameForClient, pickNickname } from "@/lib/wishes/nickname";
-import { countRecentWishes, hasWishesDb, insertWish, listMyWishes, reportWish } from "@/lib/wishes/repository";
+import {
+  countRecentWishes,
+  deleteMyWish,
+  getMyWish,
+  hasWishesDb,
+  insertWish,
+  listMyWishes,
+  reportWish,
+  updateMyWish,
+} from "@/lib/wishes/repository";
 import { WISHES_CACHE_TAG, rateLimitMessage, toLanternColor, toLanternPlace } from "@/lib/wishes/rules";
 import type { MyWish, PublicWish } from "@/lib/wishes/types";
 import { KNOWN_SOURCES } from "@/lib/source";
@@ -127,5 +136,68 @@ export async function getMyWishesAction(): Promise<MyWishesResult> {
     return { status: "ok", wishes: await listMyWishes(clientHash) };
   } catch {
     return { status: "error", message: "내 소원을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+}
+
+function validId(id: number): boolean {
+  return Number.isSafeInteger(id) && id > 0;
+}
+
+export type MyWishResult = { status: "ok"; wish: MyWish } | { status: "not_mine" } | { status: "error"; message: string };
+
+/**
+ * 등불 카드가 "내 소원"인지 서버에서 확인 + 비공개 글도 쓴 사람에겐 보여 주기.
+ * 이 기기가 기억한 번호는 힌트일 뿐 — 최종 판단은 익명 쿠키로 서버가 한다.
+ */
+export async function getMyWishAction(wishId: number): Promise<MyWishResult> {
+  if (!validId(wishId)) return { status: "not_mine" };
+  if (!hasWishesDb() || !hasHashSecret()) return { status: "error", message: "지금은 내 소원을 불러올 수 없어요." };
+  try {
+    const clientHash = await readClientHash();
+    if (!clientHash) return { status: "not_mine" };
+    const wish = await getMyWish(wishId, clientHash);
+    return wish ? { status: "ok", wish } : { status: "not_mine" };
+  } catch {
+    return { status: "error", message: "내 소원을 불러오지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+}
+
+export type EditWishResult = { status: "edited"; wish: PublicWish; message: string } | { status: "error"; message: string };
+
+/** 내 소원 글 고치기 — 처음 쓸 때와 같은 검사(길이·금지어·개인정보)를 다시 하고, 같은 줄을 고친다 */
+export async function editWishAction(wishId: number, rawMessage: string): Promise<EditWishResult> {
+  if (!validId(wishId)) return { status: "error", message: "고칠 소원을 찾지 못했어요." };
+  const checked = checkWish(typeof rawMessage === "string" ? rawMessage : "");
+  if (!checked.ok) return { status: "error", message: REJECT_MESSAGES[checked.reason] };
+  if (!hasWishesDb() || !hasHashSecret()) return { status: "error", message: UNAVAILABLE };
+
+  try {
+    const clientHash = await readClientHash();
+    if (!clientHash) return { status: "error", message: "내가 날린 소원만 고칠 수 있어요." };
+    const wish = await updateMyWish(wishId, clientHash, checked.message);
+    if (!wish) return { status: "error", message: "고칠 수 없는 소원이에요. (내 소원이 아니거나 숨겨진 소원)" };
+    updateTag(WISHES_CACHE_TAG);
+    return { status: "edited", wish, message: checked.message };
+  } catch {
+    return { status: "error", message: "고치지 못했어요. 잠시 후 다시 시도해 주세요." };
+  }
+}
+
+export type DeleteWishResult = { status: "deleted"; kept: boolean } | { status: "error"; message: string };
+
+/** 내 소원 지우기 — 신고 이력이 있으면 기록만 보관(kept), 없으면 진짜 삭제 */
+export async function deleteWishAction(wishId: number): Promise<DeleteWishResult> {
+  if (!validId(wishId)) return { status: "error", message: "지울 소원을 찾지 못했어요." };
+  if (!hasWishesDb() || !hasHashSecret()) return { status: "error", message: "지금은 지울 수 없어요. 잠시 후 다시 시도해 주세요." };
+
+  try {
+    const clientHash = await readClientHash();
+    if (!clientHash) return { status: "error", message: "내가 날린 소원만 지울 수 있어요." };
+    const result = await deleteMyWish(wishId, clientHash);
+    if (result === "not_found") return { status: "error", message: "지울 수 없는 소원이에요. (내 소원이 아니거나 이미 지운 소원)" };
+    updateTag(WISHES_CACHE_TAG);
+    return { status: "deleted", kept: result === "kept" };
+  } catch {
+    return { status: "error", message: "지우지 못했어요. 잠시 후 다시 시도해 주세요." };
   }
 }

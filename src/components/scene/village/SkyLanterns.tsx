@@ -11,7 +11,7 @@ import { readHidden } from "@/lib/wishes/hiddenWishes";
 import { isTap, pickNearest, type ScreenPoint } from "@/lib/wishes/pickLantern";
 import { LANTERN_COLOR_INFO } from "@/lib/wishes/lanternColors";
 import type { PublicWish } from "@/lib/wishes/types";
-import { emitWishOpen, onWishHidden, onWishSent } from "@/lib/wishes/wishEvents";
+import { emitWishOpen, onWishHidden, onWishSent, onWishUpdated } from "@/lib/wishes/wishEvents";
 import { cameraFovFor, topEdgeElevationDeg } from "./camera";
 import { risingPosition, skySlot, type SkySlot } from "./skyLanternLayout";
 
@@ -62,16 +62,26 @@ export default function SkyLanterns({ wishes }: { wishes: PublicWish[] }): React
       }),
     [],
   );
+  // 내가 고친 소원 — 서버 목록이 새로 오기 전에도 카드에 고친 글이 보이게 덮어씀
+  const [edited, setEdited] = useState<ReadonlyMap<number, PublicWish>>(() => new Map());
+  useEffect(
+    (): (() => void) =>
+      onWishUpdated((wish): void => {
+        setEdited((prev) => new Map(prev).set(wish.id, wish));
+      }),
+    [],
+  );
   const items = useMemo((): SkyItem[] => {
     const seen = new Set<number>();
     const all: SkyItem[] = [];
-    for (const w of [...extra, ...wishes]) {
+    for (const original of [...extra, ...wishes]) {
+      const w = edited.get(original.id) ?? original;
       if (w.id <= 0 || seen.has(w.id) || w.place !== "sky" || hidden.has(w.id)) continue;
       seen.add(w.id);
       all.push({ wish: w, slot: skySlot(w.id, topEdge) });
     }
     return all;
-  }, [wishes, extra, hidden, topEdge]);
+  }, [wishes, extra, hidden, edited, topEdge]);
 
   // 방금 날린 내 소원 — 떠오르기 시작한 시각(장면 시계 기준)
   const getState = useThree((s) => s.get);

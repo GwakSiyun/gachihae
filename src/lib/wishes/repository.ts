@@ -47,6 +47,7 @@ interface MyWishRow extends WishRow {
   message: string;
   is_public: boolean;
   hidden: boolean;
+  reported: boolean;
 }
 
 function toPublicWish(row: WishRow): PublicWish {
@@ -63,7 +64,7 @@ function toPublicWish(row: WishRow): PublicWish {
 
 function toMyWish(row: MyWishRow): MyWish {
   const base = toPublicWish(row);
-  return { ...base, message: row.message, isPublic: row.is_public, hidden: row.hidden };
+  return { ...base, message: row.message, isPublic: row.is_public, hidden: row.hidden, reported: row.reported };
 }
 
 /**
@@ -79,7 +80,7 @@ export async function listVisibleWishes(place: LanternPlace = "sky", room: strin
   const rows = (await db()`
     select id, case when is_public then message else null end as message, nickname, color, place, created_at
     from wishes
-    where room = ${room} and place = ${place} and hidden_at is null
+    where room = ${room} and place = ${place} and hidden_at is null and deleted_at is null
     order by created_at desc
     limit ${VISIBLE_WISH_LIMIT}
   `) as WishRow[];
@@ -89,9 +90,9 @@ export async function listVisibleWishes(place: LanternPlace = "sky", room: strin
 /** 같은 익명 쿠키로 쓴 소원 (최근 50개). 쿠키가 바뀌면 예전 소원은 찾을 수 없다 — 로그인 없는 구조의 한계 */
 export async function listMyWishes(clientHash: string): Promise<MyWish[]> {
   const rows = (await db()`
-    select id, message, nickname, color, place, is_public, hidden_at is not null as hidden, created_at
+    select id, message, nickname, color, place, is_public, hidden_at is not null as hidden, report_count > 0 as reported, created_at
     from wishes
-    where client_hash = ${clientHash}
+    where client_hash = ${clientHash} and deleted_at is null
     order by created_at desc
     limit ${VISIBLE_WISH_LIMIT}
   `) as MyWishRow[];
@@ -149,7 +150,7 @@ export type ReportResult = "reported" | "already_reported" | "not_found";
 export async function reportWish(wishId: number, reporterHash: string): Promise<{ result: ReportResult; hidden: boolean }> {
   const rows = (await db()`
     with target as (
-      select id from wishes where id = ${wishId} and is_public
+      select id from wishes where id = ${wishId} and is_public and deleted_at is null
     ),
     inserted as (
       insert into wish_reports (wish_id, reporter_hash)
@@ -181,7 +182,7 @@ export async function reportWish(wishId: number, reporterHash: string): Promise<
 export async function listAdminWishes(): Promise<AdminWish[]> {
   const rows = (await db()`
     select id, case when is_public then message else null end as message, nickname, color, is_public,
-           report_count, hidden_reason, created_at
+           report_count, hidden_reason, deleted_at is not null as deleted, created_at
     from wishes
     order by report_count desc, created_at desc
     limit 200
@@ -193,6 +194,7 @@ export async function listAdminWishes(): Promise<AdminWish[]> {
     is_public: boolean;
     report_count: number;
     hidden_reason: string | null;
+    deleted: boolean;
     created_at: string | Date;
   }[];
   return rows.map((r) => ({
@@ -203,6 +205,7 @@ export async function listAdminWishes(): Promise<AdminWish[]> {
     isPublic: r.is_public,
     reportCount: r.report_count,
     hiddenReason: r.hidden_reason === "reports" || r.hidden_reason === "admin" ? r.hidden_reason : null,
+    deletedByAuthor: r.deleted,
     createdAt: new Date(r.created_at).toISOString(),
   }));
 }
@@ -228,4 +231,63 @@ export async function adminRestoreWish(id: number): Promise<boolean> {
     returning id
   `) as { id: string }[];
   return rows.length > 0;
+}
+
+/** 내가 쓴 소원 하나 (수정·삭제 전 확인용). 남의 소원이거나 지운 소원이면 null */
+export async function getMyWish(id: number, clientHash: string): Promise<MyWish | null> {
+  const rows = (await db()`
+    select id, message, nickname, color, place, is_public, hidden_at is not null as hidden, report_count > 0 as reported, created_at
+    from wishes
+    where id = ${id} and client_hash = ${clientHash} and deleted_at is null
+  `) as MyWishRow[];
+  const row = rows[0];
+  return row ? toMyWish(row) : null;
+}
+
+/**
+ * 내 소원 글 고치기 — 새 줄을 만들지 않고 그 줄을 고친다. 쓴 사람(같은 익명 쿠키)만.
+ * 숨겨진 소원(신고·관리자)은 못 고침 (고쳐서 다시 보이게 하는 꼼수 방지). 신고 수는 그대로.
+ * 반환: 모두에게 보이는 모양(비공개면 글 null) / 못 고쳤으면 null
+ */
+export async function updateMyWish(id: number, clientHash: string, message: string): Promise<PublicWish | null> {
+  const rows = (await db()`
+    update wishes set message = ${message}
+    where id = ${id} and client_hash = ${clientHash} and deleted_at is null and hidden_at is null
+    returning id, case when is_public then message else null end as message, nickname, color, place, created_at
+  `) as WishRow[];
+  const row = rows[0];
+  return row ? toPublicWish(row) : null;
+}
+
+export type DeleteMyWishResult = "deleted" | "kept" | "not_found";
+
+/**
+ * 내 소원 지우기 — 쓴 사람만.
+ * - 신고 0회: 줄을 진짜 지움 (신고 기록 테이블은 cascade)
+ * - 신고 1회 이상: 운영 확인용으로 남기고 deleted_at 만 찍음 (하늘·내 소원에선 사라짐, 관리자만 봄)
+ */
+export async function deleteMyWish(id: number, clientHash: string): Promise<DeleteMyWishResult> {
+  const rows = (await db()`
+    with target as (
+      select id, report_count from wishes
+      where id = ${id} and client_hash = ${clientHash} and deleted_at is null
+    ),
+    kept as (
+      update wishes w set deleted_at = now()
+      from target t
+      where w.id = t.id and t.report_count > 0
+      returning w.id
+    ),
+    removed as (
+      delete from wishes w
+      using target t
+      where w.id = t.id and t.report_count = 0
+      returning w.id
+    )
+    select (select count(*) from kept)::int as kept, (select count(*) from removed)::int as removed
+  `) as { kept: number; removed: number }[];
+  const row = rows[0];
+  if (row && row.removed > 0) return "deleted";
+  if (row && row.kept > 0) return "kept";
+  return "not_found";
 }
