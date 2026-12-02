@@ -1,4 +1,5 @@
 import SceneLoader from "@/components/scene/SceneLoader";
+import MyWishes from "@/components/wish/MyWishes";
 import WishCard from "@/components/wish/WishCard";
 import WishComposer from "@/components/wish/WishComposer";
 import { listVisibleWishes } from "@/lib/wishes/repository";
@@ -29,6 +30,8 @@ export default async function Home(): Promise<React.ReactNode> {
       <header className="pointer-events-none absolute left-0 top-0 pl-[max(env(safe-area-inset-left),1rem)] pt-[max(env(safe-area-inset-top),0.9rem)]">
         <h1 className="text-xl font-bold tracking-tight drop-shadow">같이해맞이</h1>
         <p className="mt-0.5 text-[11px] text-sub drop-shadow">새해 소원 등불 날리기 · 온라인 해맞이</p>
+        {/* 제목 아래 [내 소원] — 헤더는 장면 조작을 막지 않게 pointer-events-none, 버튼만 누를 수 있음 */}
+        <MyWishes />
       </header>
 
       <WishComposer />
