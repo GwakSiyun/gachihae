@@ -22,6 +22,25 @@ export const SKY_LANTERN_AREA = {
   topMarginDeg: 1.5,
 };
 
+/**
+ * 화면 위쪽 버튼 줄 높이(CSS px) — 제목·[내 소원](왼쪽 위), [의견 보내기](오른쪽 위).
+ * 등불은 이 줄보다 아래 하늘에만 띄운다 (폰에서 버튼과 등불이 겹쳐 보이던 문제, 2026-12-02).
+ * 위쪽 UI 를 바꾸면 이 값도 같이 본다.
+ */
+export const TOP_UI_SAFE_PX = 120;
+
+/** 버튼 줄 여백을 적용할 화면 폭 기준 — 이보다 좁으면(폰) 등불이 화면 폭 전체에 퍼져 구석 버튼과 겹친다 */
+export const NARROW_SCREEN_PX = 768;
+
+/**
+ * 등불 높이 상한을 화면 맨 위에서 몇 px 내릴지.
+ * 폰(좁은 화면)만 버튼 줄만큼 내린다. PC(넓은 화면)는 버튼이 양쪽 구석이고 등불은 가운데 하늘이라 겹치지 않고,
+ * 원래 위쪽 하늘이 좁아서(수평선 위 약 4°) 120px 을 빼면 하늘이 없어진다.
+ */
+export function topUiOffsetPx(viewportWidthPx: number): number {
+  return viewportWidthPx < NARROW_SCREEN_PX ? TOP_UI_SAFE_PX : 0;
+}
+
 const toRad = (deg: number): number => (deg * Math.PI) / 180;
 
 /** 정수 → 0~1 (같은 수면 늘 같은 값) */
@@ -60,7 +79,7 @@ export function heightAt(dist: number, elevationDeg: number): number {
 
 /**
  * 소원 id → 하늘 자리. 같은 id 는 늘 같은 자리(가로 위치·각도 비율이 고정 — 화면 비율이 바뀌면 높이만 비례해서 바뀜).
- * topEdgeDeg: 지금 화면 맨 위 가장자리가 수평선에서 몇 도 위인지 (camera.topEdgeElevationDeg)
+ * topEdgeDeg: 등불을 띄울 수 있는 맨 위 줄이 수평선에서 몇 도 위인지 — 위쪽 버튼 줄 바로 밑 (camera.elevationBelowTopDeg)
  */
 export function skySlot(id: number, topEdgeDeg: number): SkySlot {
   const a = SKY_LANTERN_AREA;
