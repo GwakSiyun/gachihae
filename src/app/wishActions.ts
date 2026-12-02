@@ -4,7 +4,7 @@ import { randomInt } from "node:crypto";
 import { updateTag } from "next/cache";
 import { getClientIds, hasHashSecret, readClientHash } from "@/lib/wishes/identity";
 import { NICKNAME_REJECT_MESSAGES, REJECT_MESSAGES, checkNickname, checkWish } from "@/lib/wishes/moderation";
-import { pickNickname } from "@/lib/wishes/nickname";
+import { nicknameForClient, pickNickname } from "@/lib/wishes/nickname";
 import { countRecentWishes, hasWishesDb, insertWish, listMyWishes, reportWish } from "@/lib/wishes/repository";
 import { WISHES_CACHE_TAG, rateLimitMessage, toLanternColor, toLanternPlace } from "@/lib/wishes/rules";
 import type { MyWish, PublicWish } from "@/lib/wishes/types";
@@ -38,7 +38,7 @@ function cryptoRandom(): number {
 }
 
 /**
- * 폼 칸: message(필수) · color · place(sky|river) · visibility("private"이면 비공개) · nickname(비우면 서버가 랜덤) · source · website(봇 막기)
+ * 폼 칸: message(필수) · color · place(sky|river) · visibility("private"이면 비공개) · nickname(비우면 기기마다 고정된 닉네임) · source · website(봇 막기)
  */
 export async function sendWishAction(_prev: SendWishState, formData: FormData): Promise<SendWishState> {
   const checked = checkWish(field(formData, "message"));
@@ -51,6 +51,7 @@ export async function sendWishAction(_prev: SendWishState, formData: FormData): 
   const isPublic = field(formData, "visibility") !== "private";
 
   const rawNickname = field(formData, "nickname").trim();
+  // 직접 넣은 닉네임이 없으면 아래에서 기기별 고정 닉네임으로 바꾼다 (봇 응답용으로만 랜덤)
   let nickname = pickNickname(cryptoRandom);
   if (rawNickname) {
     const nick = checkNickname(rawNickname);
@@ -73,6 +74,7 @@ export async function sendWishAction(_prev: SendWishState, formData: FormData): 
     const ids = await getClientIds();
     const limited = rateLimitMessage(await countRecentWishes(ids.clientHash, ids.ipHash));
     if (limited) return { status: "error", message: limited };
+    if (!rawNickname) nickname = nicknameForClient(ids.clientHash);
 
     const wish = await insertWish({
       message: checked.message,
