@@ -6,6 +6,7 @@
 import { useId, useState, useTransition } from "react";
 import { getMyWishesAction, type MyWishesResult } from "@/app/wishActions";
 import { LANTERN_COLOR_INFO, formatWishTime } from "@/lib/wishes/lanternColors";
+import { rememberMine } from "@/lib/wishes/myWishes";
 import type { MyWish } from "@/lib/wishes/types";
 import { CloseX } from "./WishCard";
 
@@ -38,7 +39,10 @@ export default function MyWishes(): React.ReactNode {
     setOpen(true);
     setResult(null);
     startTransition(async (): Promise<void> => {
-      setResult(await getMyWishesAction());
+      const next = await getMyWishesAction();
+      // 이 기능 전에 날린 소원도 등불 카드에서 [수정][삭제]가 뜨게 번호를 채워 둠
+      if (next.status === "ok") rememberMine(next.wishes.map((w) => w.id));
+      setResult(next);
     });
   };
   const close = (): void => setOpen(false);

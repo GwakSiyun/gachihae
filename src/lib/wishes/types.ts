@@ -22,6 +22,8 @@ export interface MyWish {
   place: LanternPlace;
   isPublic: boolean;
   hidden: boolean;
+  /** 신고를 한 번이라도 받았는지 — 지울 때 "기록은 보관돼요" 안내용 (몇 번인지·누가인지는 안 알려 줌) */
+  reported: boolean;
   createdAt: string;
 }
 
@@ -34,5 +36,7 @@ export interface AdminWish {
   isPublic: boolean;
   reportCount: number;
   hiddenReason: "reports" | "admin" | null;
+  /** 작성자가 지웠지만 신고 이력이 있어 보관 중 */
+  deletedByAuthor: boolean;
   createdAt: string;
 }

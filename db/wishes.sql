@@ -17,6 +17,7 @@ create table if not exists wishes (
   report_count  integer     not null default 0,
   hidden_reason text        check (hidden_reason in ('reports', 'admin')),              -- null = 공개
   hidden_at     timestamptz,
+  deleted_at    timestamptz,  -- 작성자가 지웠지만 신고 이력이 있어 보관 중 (신고 없으면 줄을 진짜 지움) — 2026-12-02 추가(db/2026-12-02-wish-author-delete.sql)
   created_at    timestamptz not null default now(),
   -- 숨김 사유와 숨긴 시각은 함께 있거나 함께 비어 있어야 한다
   constraint wishes_hidden_pair check ((hidden_reason is null) = (hidden_at is null))

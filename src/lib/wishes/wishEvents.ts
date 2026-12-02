@@ -63,3 +63,19 @@ export function onWishHidden(handler: (id: number) => void): () => void {
   window.addEventListener(WISH_HIDDEN_EVENT, listener);
   return (): void => window.removeEventListener(WISH_HIDDEN_EVENT, listener);
 }
+
+// 내 소원 글을 고침 → 3D 장면의 그 등불 정보도 바꾸기 (카드 → 장면)
+const WISH_UPDATED_EVENT = "gachihae:wish-updated";
+
+export function emitWishUpdated(wish: PublicWish): void {
+  window.dispatchEvent(new CustomEvent<PublicWish>(WISH_UPDATED_EVENT, { detail: wish }));
+}
+
+export function onWishUpdated(handler: (wish: PublicWish) => void): () => void {
+  const listener = (e: Event): void => {
+    const detail: unknown = (e as CustomEvent<unknown>).detail;
+    if (isPublicWish(detail)) handler(detail);
+  };
+  window.addEventListener(WISH_UPDATED_EVENT, listener);
+  return (): void => window.removeEventListener(WISH_UPDATED_EVENT, listener);
+}

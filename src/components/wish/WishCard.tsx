@@ -5,12 +5,15 @@
 // - 닫기는 오른쪽 위 X / 바깥 누르기
 // - [숨기기]: 이 브라우저에서만 그 등불을 가림 (서버·다른 사람 영향 없음)
 // - [신고]: 공개 소원만. 서버가 같은 사람 중복 신고는 1번만 세고, 서로 다른 3명이면 자동 숨김. 신고한 등불은 내 화면에서도 가림
-import { useEffect, useId, useState, useTransition } from "react";
-import { reportWishAction } from "@/app/wishActions";
+// - 내 소원(이 기기가 기억한 번호 + 서버가 쿠키로 확인)이면 [숨기기][신고] 대신 [수정][삭제] (OwnWishControls)
+import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { getMyWishAction, reportWishAction } from "@/app/wishActions";
 import { addHidden, readHidden, writeHidden } from "@/lib/wishes/hiddenWishes";
 import { LANTERN_COLOR_INFO, formatWishTime } from "@/lib/wishes/lanternColors";
-import type { PublicWish } from "@/lib/wishes/types";
+import { forgetMine, readMine } from "@/lib/wishes/myWishes";
+import type { MyWish, PublicWish } from "@/lib/wishes/types";
 import { emitWishHidden, onWishOpen } from "@/lib/wishes/wishEvents";
+import OwnWishControls from "./OwnWishControls";
 
 type CardNotice = { kind: "ok" | "error"; text: string } | null;
 
@@ -40,23 +43,47 @@ export default function WishCard(): React.ReactNode {
   const [notice, setNotice] = useState<CardNotice>(null);
   const [confirmReport, setConfirmReport] = useState<boolean>(false);
   const [pending, startTransition] = useTransition();
+  // 내 소원: mine = 이 기기가 기억한 번호(힌트), own = 서버가 쿠키로 확인한 내 소원(비공개 글 포함)
+  const [mine, setMine] = useState<boolean>(false);
+  const [own, setOwn] = useState<MyWish | null>(null);
+  const [loadingOwn, startLoadingOwn] = useTransition();
+  const openedId = useRef<number | null>(null);
   const titleId = useId();
 
   useEffect(
     (): (() => void) =>
       onWishOpen((w): void => {
+        const isMine = readMine().includes(w.id);
+        openedId.current = w.id;
         setWish(w);
         setNotice(null);
         setConfirmReport(false);
+        setMine(isMine);
+        setOwn(null);
+        if (!isMine) return;
+        startLoadingOwn(async (): Promise<void> => {
+          const result = await getMyWishAction(w.id);
+          if (openedId.current !== w.id) return; // 그새 다른 등불을 열었으면 버림
+          if (result.status === "ok") setOwn(result.wish);
+          else if (result.status === "not_mine") {
+            forgetMine(w.id); // 기억이 틀렸으면(쿠키가 바뀜 등) 다른 사람 소원처럼
+            setMine(false);
+          } else setNotice({ kind: "error", text: result.message });
+        });
       }),
     [],
   );
 
   if (!wish) return null;
 
-  const close = (): void => setWish(null);
+  const close = (): void => {
+    openedId.current = null;
+    setWish(null);
+  };
   const color = LANTERN_COLOR_INFO.find((c) => c.id === wish.color)?.hex ?? "#ffb25e";
   const isPrivate = wish.message === null;
+  // 내 소원이면 비공개여도 내 글을 보여 줌
+  const text = own ? own.message : wish.message;
 
   const hide = (): void => {
     hideLocally(wish.id);
@@ -91,12 +118,16 @@ export default function WishCard(): React.ReactNode {
           <h2 id={titleId} className="text-base font-bold">
             {wish.nickname}님의 소원
           </h2>
+          {mine && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-sub">내 소원</span>}
         </div>
 
-        {isPrivate ? (
+        {text === null ? (
           <p className="rounded-2xl bg-white/5 px-4 py-4 text-sm text-sub">비공개 소원이에요. 글은 쓴 사람만 볼 수 있어요.</p>
         ) : (
-          <p className="whitespace-pre-wrap break-words rounded-2xl bg-white/5 px-4 py-4 text-lg leading-relaxed">{wish.message}</p>
+          <div className="rounded-2xl bg-white/5 px-4 py-4">
+            <p className="whitespace-pre-wrap break-words text-lg leading-relaxed">{text}</p>
+            {own && !own.isPublic && <p className="mt-1 text-xs text-sub">나만 보기 — 다른 사람에겐 글이 안 보여요</p>}
+          </div>
         )}
 
         {notice ? (
@@ -111,7 +142,22 @@ export default function WishCard(): React.ReactNode {
         {/* 버튼 위 한 줄: 평소엔 날린 시각, 신고 누르면 "이 소원을 신고할까요?" — 같은 자리·같은 높이라
             카드가 출렁이지 않고 빈칸도 생기지 않음 */}
         <div className="mt-3">
-          {notice?.kind === "ok" ? null : confirmReport ? (
+          {mine ? (
+            <OwnWishControls
+              key={wish.id}
+              wishId={wish.id}
+              createdAt={wish.createdAt}
+              own={own}
+              loading={loadingOwn}
+              onEdited={(next, message): void => {
+                setWish(next);
+                setOwn((prev) => (prev ? { ...prev, message } : prev));
+                setNotice({ kind: "ok", text: "고쳤어요." });
+              }}
+              onDeleted={close}
+              onError={(message): void => setNotice({ kind: "error", text: message })}
+            />
+          ) : notice?.kind === "ok" ? null : confirmReport ? (
             <div className="space-y-2">
               <p className="h-5 text-center text-sm leading-5">이 소원을 신고할까요?</p>
               <div className="grid grid-cols-2 gap-2">
@@ -157,7 +203,9 @@ export default function WishCard(): React.ReactNode {
             </div>
           )}
         </div>
-        <p className="mt-3 text-center text-[11px] text-sub">숨기기는 내 화면에서만 가려요.</p>
+        <p className="mt-3 text-center text-[11px] text-sub">
+          {mine ? "이 기기에서 내가 날린 소원이에요." : "숨기기는 내 화면에서만 가려요."}
+        </p>
       </div>
     </div>
   );

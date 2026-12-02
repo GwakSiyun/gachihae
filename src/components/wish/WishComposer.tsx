@@ -9,6 +9,7 @@ import { useActionState, useCallback, useEffect, useId, useRef, useState } from 
 import { useFormStatus } from "react-dom";
 import { sendWishAction, type SendWishState } from "@/app/wishActions";
 import { LANTERN_COLOR_INFO, countChars } from "@/lib/wishes/lanternColors";
+import { rememberMine } from "@/lib/wishes/myWishes";
 import { emitWishSent } from "@/lib/wishes/wishEvents";
 import { CloseX } from "./WishCard";
 import { MAX_WISH_LENGTH, type LanternColor } from "@/lib/wishes/rules";
@@ -51,6 +52,7 @@ function WishForm({ onClose }: { onClose: () => void }): React.ReactNode {
     if (!sentWish) return;
     if (announced.current !== sentWish.id) {
       announced.current = sentWish.id; // 같은 소원은 한 번만 알림
+      rememberMine([sentWish.id]); // 이 기기의 내 소원 (등불 카드에서 [수정][삭제])
       emitWishSent(sentWish);
     }
     const timer = window.setTimeout(onClose, 1600);
