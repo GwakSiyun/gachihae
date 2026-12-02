@@ -37,3 +37,13 @@ export function cameraPitchDeg(): number {
 export function topEdgeElevationDeg(verticalFovDeg: number): number {
   return verticalFovDeg / 2 - cameraPitchDeg();
 }
+
+/**
+ * 화면 맨 위에서 offsetPx 아래 줄이 수평선에서 몇 도 위인지 (화면 가운데 세로줄 기준, 원근 반영).
+ * offsetPx 0 이면 topEdgeElevationDeg 와 같다. 위쪽 버튼 줄 밑으로만 등불을 띄울 때 쓴다.
+ */
+export function elevationBelowTopDeg(verticalFovDeg: number, viewportHeightPx: number, offsetPx: number): number {
+  const h = Math.max(1, viewportHeightPx);
+  const ndc = 1 - (2 * Math.min(Math.max(offsetPx, 0), h)) / h;
+  return toDeg(Math.atan(Math.tan(toRad(verticalFovDeg / 2)) * ndc)) - cameraPitchDeg();
+}

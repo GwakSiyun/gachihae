@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { VILLAGE_CAMERA, cameraFovFor, topEdgeElevationDeg } from "./camera";
+import { VILLAGE_CAMERA, cameraFovFor, elevationBelowTopDeg, topEdgeElevationDeg } from "./camera";
 import { SKY_DECK } from "./places";
-import { RISE_SECONDS, SKY_LANTERN_AREA, maxElevationDeg, overBellPavilion, risingPosition, skySlot } from "./skyLanternLayout";
+import {
+  RISE_SECONDS,
+  SKY_LANTERN_AREA,
+  TOP_UI_SAFE_PX,
+  maxElevationDeg,
+  overBellPavilion,
+  risingPosition,
+  skySlot,
+  topUiOffsetPx,
+} from "./skyLanternLayout";
 
 const toDeg = (rad: number): number => (rad * 180) / Math.PI;
 const desktopTop = topEdgeElevationDeg(cameraFovFor(1050 / 874));
@@ -59,5 +68,21 @@ describe("내 등불 떠오르기", () => {
     expect(end.x).toBeCloseTo(slot.x);
     expect(end.y).toBeCloseTo(slot.y);
     expect(end.z).toBeCloseTo(slot.z);
+  });
+});
+
+describe("폰에서 위쪽 버튼 줄 피하기", () => {
+  it("좁은 화면(폰)만 버튼 줄만큼 내리고, PC 는 그대로", () => {
+    expect(topUiOffsetPx(390)).toBe(TOP_UI_SAFE_PX);
+    expect(topUiOffsetPx(767)).toBe(TOP_UI_SAFE_PX);
+    expect(topUiOffsetPx(768)).toBe(0);
+    expect(topUiOffsetPx(1440)).toBe(0);
+  });
+
+  it("폰에서 가장 높은 등불도 버튼 줄 아래 각도 (여유 포함)", () => {
+    const fov = cameraFovFor(390 / 844);
+    const limit = elevationBelowTopDeg(fov, 844, topUiOffsetPx(390));
+    expect(maxElevationDeg(limit)).toBeLessThan(limit);
+    expect(maxElevationDeg(limit)).toBeGreaterThan(SKY_LANTERN_AREA.minElevationDeg + 5); // 하늘 띠는 넉넉히 남음
   });
 });

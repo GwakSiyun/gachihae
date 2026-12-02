@@ -12,8 +12,8 @@ import { isTap, pickNearest, type ScreenPoint } from "@/lib/wishes/pickLantern";
 import { LANTERN_COLOR_INFO } from "@/lib/wishes/lanternColors";
 import type { PublicWish } from "@/lib/wishes/types";
 import { emitWishOpen, onWishHidden, onWishSent, onWishUpdated } from "@/lib/wishes/wishEvents";
-import { cameraFovFor, topEdgeElevationDeg } from "./camera";
-import { risingPosition, skySlot, type SkySlot } from "./skyLanternLayout";
+import { cameraFovFor, elevationBelowTopDeg } from "./camera";
+import { risingPosition, skySlot, topUiOffsetPx, type SkySlot } from "./skyLanternLayout";
 
 const haloVertex = /* glsl */ `
   varying vec2 vUv;
@@ -52,7 +52,12 @@ export default function SkyLanterns({ wishes }: { wishes: PublicWish[] }): React
   const [extra, setExtra] = useState<PublicWish[]>([]);
   // 화면 비율 → 카메라 화각 → 화면 맨 위가 몇 도인지 (등불이 화면 위로 벗어나지 않게 높이 상한)
   const size = useThree((s) => s.size);
-  const topEdge = topEdgeElevationDeg(cameraFovFor(size.width / Math.max(1, size.height)));
+  // 폰에선 위쪽 버튼 줄(제목·내 소원·의견 보내기) 밑까지만 — 등불이 버튼 뒤에 겹치지 않게
+  const topEdge = elevationBelowTopDeg(
+    cameraFovFor(size.width / Math.max(1, size.height)),
+    size.height,
+    topUiOffsetPx(size.width),
+  );
   // 장면은 ssr:false 라 처음부터 브라우저 저장소를 읽을 수 있음
   const [hidden, setHidden] = useState<ReadonlySet<number>>(() => new Set(readHidden()));
   useEffect(
