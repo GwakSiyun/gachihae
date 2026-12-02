@@ -1,3 +1,4 @@
+import FeedbackButton from "@/components/FeedbackButton";
 import SceneLoader from "@/components/scene/SceneLoader";
 import MyWishes from "@/components/wish/MyWishes";
 import WishCard from "@/components/wish/WishCard";
@@ -33,6 +34,9 @@ export default async function Home(): Promise<React.ReactNode> {
         {/* 제목 아래 [내 소원] — 헤더는 장면 조작을 막지 않게 pointer-events-none, 버튼만 누를 수 있음 */}
         <MyWishes />
       </header>
+
+      {/* 오른쪽 위 [의견 보내기] */}
+      <FeedbackButton />
 
       <WishComposer />
       <WishCard />
