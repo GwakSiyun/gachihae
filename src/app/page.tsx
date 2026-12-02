@@ -1,4 +1,5 @@
 import SceneLoader from "@/components/scene/SceneLoader";
+import WishCard from "@/components/wish/WishCard";
 import WishComposer from "@/components/wish/WishComposer";
 import { listVisibleWishes } from "@/lib/wishes/repository";
 import type { PublicWish } from "@/lib/wishes/types";
@@ -31,6 +32,7 @@ export default async function Home(): Promise<React.ReactNode> {
       </header>
 
       <WishComposer />
+      <WishCard />
     </main>
   );
 }

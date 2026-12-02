@@ -19,3 +19,21 @@ export function cameraFovFor(aspect: number): number {
 export function horizontalFov(verticalFov: number, aspect: number): number {
   return toDeg(2 * Math.atan(Math.tan(toRad(verticalFov / 2)) * aspect));
 }
+
+/** 마을 고정 카메라 (v1) — 위치·바라보는 곳. 하늘 등불 높이 계산도 이 값을 쓴다 */
+export const VILLAGE_CAMERA = {
+  position: [0, 8.5, 13] as const,
+  target: [0, 1, -7] as const,
+};
+
+/** 카메라가 아래로 숙인 각도(도) */
+export function cameraPitchDeg(): number {
+  const [, py, pz] = VILLAGE_CAMERA.position;
+  const [, ty, tz] = VILLAGE_CAMERA.target;
+  return toDeg(Math.atan2(py - ty, pz - tz));
+}
+
+/** 화면 맨 위 가장자리가 수평선에서 몇 도 위인지 (세로 화각 기준) */
+export function topEdgeElevationDeg(verticalFovDeg: number): number {
+  return verticalFovDeg / 2 - cameraPitchDeg();
+}

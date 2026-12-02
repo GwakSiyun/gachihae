@@ -31,3 +31,35 @@ export function onWishSent(handler: (wish: PublicWish) => void): () => void {
   window.addEventListener(WISH_SENT_EVENT, listener);
   return (): void => window.removeEventListener(WISH_SENT_EVENT, listener);
 }
+
+// 등불을 누름 → 소원 카드 열기 (3D 장면 → 카드)
+const WISH_OPEN_EVENT = "gachihae:wish-open";
+
+export function emitWishOpen(wish: PublicWish): void {
+  window.dispatchEvent(new CustomEvent<PublicWish>(WISH_OPEN_EVENT, { detail: wish }));
+}
+
+export function onWishOpen(handler: (wish: PublicWish) => void): () => void {
+  const listener = (e: Event): void => {
+    const detail: unknown = (e as CustomEvent<unknown>).detail;
+    if (isPublicWish(detail)) handler(detail);
+  };
+  window.addEventListener(WISH_OPEN_EVENT, listener);
+  return (): void => window.removeEventListener(WISH_OPEN_EVENT, listener);
+}
+
+// 카드에서 [숨기기]·[신고] → 3D 장면에서 그 등불 빼기 (카드 → 장면)
+const WISH_HIDDEN_EVENT = "gachihae:wish-hidden";
+
+export function emitWishHidden(id: number): void {
+  window.dispatchEvent(new CustomEvent<number>(WISH_HIDDEN_EVENT, { detail: id }));
+}
+
+export function onWishHidden(handler: (id: number) => void): () => void {
+  const listener = (e: Event): void => {
+    const detail: unknown = (e as CustomEvent<unknown>).detail;
+    if (typeof detail === "number") handler(detail);
+  };
+  window.addEventListener(WISH_HIDDEN_EVENT, listener);
+  return (): void => window.removeEventListener(WISH_HIDDEN_EVENT, listener);
+}

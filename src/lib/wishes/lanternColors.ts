@@ -21,3 +21,20 @@ export const LANTERN_COLOR_INFO: readonly LanternColorInfo[] = [
 export function countChars(text: string): number {
   return Array.from(new Intl.Segmenter("ko", { granularity: "grapheme" }).segment(text.trim())).length;
 }
+
+/**
+ * 소원 날린 시각 — 한국 시간으로 "12월 1일 오후 2:51".
+ * Intl 은 환경(브라우저·서버 Node)마다 "PM"·"오후"가 달라서 직접 계산한다 (한국은 서머타임 없음 → UTC+9 고정)
+ */
+export function formatWishTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const kst = new Date(d.getTime() + 9 * 60 * 60 * 1000);
+  const month = kst.getUTCMonth() + 1;
+  const day = kst.getUTCDate();
+  const hour24 = kst.getUTCHours();
+  const minute = String(kst.getUTCMinutes()).padStart(2, "0");
+  const period = hour24 < 12 ? "오전" : "오후";
+  const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+  return `${month}월 ${day}일 ${period} ${hour12}:${minute}`;
+}
