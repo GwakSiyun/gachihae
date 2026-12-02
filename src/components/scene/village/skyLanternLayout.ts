@@ -1,17 +1,28 @@
 // 하늘 등불 자리 — 순수 함수 (테스트 대상)
 // 소원 id 마다 늘 같은 자리(새로고침해도 같음). 소원등 날리기 광장 위 하늘에 넓게 퍼져 떠 있다.
 // 내 등불은 광장에서 출발해 이 자리까지 천천히 떠오른다.
+import { VILLAGE_CAMERA } from "./camera";
 import { BELL_PLACE, BELL_TERRACE, SKY_DECK } from "./places";
 
+/**
+ * 등불 높이는 "고정 높이 범위"가 아니라 "카메라에서 올려다보는 각도"로 정한다.
+ * 예전 7~16m 고정 범위는 카메라 가까이 높이 뜬 등불이 화면 위로 벗어났다 (PC 가로 화면은 위쪽 하늘이 좁음).
+ * 각도 범위: 아래 MIN_ELEVATION ~ 위는 화면 맨 위 가장자리(화각에 따라 다름)보다 조금 아래.
+ */
 export const SKY_LANTERN_AREA = {
   /** 소원등 광장 위쪽 중심 (조금 뒤·왼쪽으로 — 화면 가운데 하늘 쪽) */
   center: [SKY_DECK.center[0] - 4, SKY_DECK.center[1] - 6] as const,
   minRadius: 2,
   maxRadius: 16,
-  // 제목을 왼쪽 위로 옮겨 가운데 위 하늘이 비었으니 넉넉히 (예전 7~19m 는 가운데 위 제목에 가렸다)
-  minHeight: 7,
-  maxHeight: 16,
+  /** 수평선 아래 3° (나무·지붕 위로는 뜨게 아래 높이 하한도 둠) */
+  minElevationDeg: -3,
+  /** 아무리 낮아도 이 높이보다는 위 (나무 꼭대기 약 5m) */
+  minHeight: 6,
+  /** 화면 맨 위 가장자리에서 이만큼 아래까지만 (빛 번짐이 잘리지 않게) */
+  topMarginDeg: 1.5,
 };
+
+const toRad = (deg: number): number => (deg * Math.PI) / 180;
 
 /** 정수 → 0~1 (같은 수면 늘 같은 값) */
 function hash01(n: number, salt: number): number {
@@ -27,9 +38,6 @@ export interface SkySlot {
   phase: number;
 }
 
-/** 보신각 지붕 꼭대기보다 이만큼 위 (보신각 위를 지나는 등불이 지붕에 박히지 않게) */
-export const ABOVE_BELL_ROOF = 11;
-
 /** 점이 보신각 축대 위(하늘에서 내려다본 범위)인지 */
 export function overBellPavilion(x: number, z: number): boolean {
   const [bx, bz] = BELL_PLACE.center;
@@ -40,16 +48,32 @@ export function overBellPavilion(x: number, z: number): boolean {
   );
 }
 
-/** 소원 id → 하늘 자리. 같은 id 는 늘 같은 자리 */
-export function skySlot(id: number): SkySlot {
+/** 가장 높이 띄울 수 있는 각도(도) — 화면 맨 위 가장자리 각도에서 여유를 뺀 값 */
+export function maxElevationDeg(topEdgeDeg: number): number {
+  return Math.max(SKY_LANTERN_AREA.minElevationDeg + 2, topEdgeDeg - SKY_LANTERN_AREA.topMarginDeg);
+}
+
+/** 카메라에서 수평 거리 dist 만큼 떨어진 곳을 elevationDeg 각도로 올려다볼 때의 높이 */
+export function heightAt(dist: number, elevationDeg: number): number {
+  return VILLAGE_CAMERA.position[1] + dist * Math.tan(toRad(elevationDeg));
+}
+
+/**
+ * 소원 id → 하늘 자리. 같은 id 는 늘 같은 자리(가로 위치·각도 비율이 고정 — 화면 비율이 바뀌면 높이만 비례해서 바뀜).
+ * topEdgeDeg: 지금 화면 맨 위 가장자리가 수평선에서 몇 도 위인지 (camera.topEdgeElevationDeg)
+ */
+export function skySlot(id: number, topEdgeDeg: number): SkySlot {
   const a = SKY_LANTERN_AREA;
   const angle = hash01(id, 1) * Math.PI * 2;
   // 반지름은 제곱근 분포 → 넓이 기준으로 고르게
   const r = a.minRadius + Math.sqrt(hash01(id, 2)) * (a.maxRadius - a.minRadius);
   const x = a.center[0] + Math.cos(angle) * r;
-  const z = a.center[1] + Math.sin(angle) * r * 0.7;
-  let y = a.minHeight + hash01(id, 3) * (a.maxHeight - a.minHeight);
-  if (overBellPavilion(x, z)) y = Math.max(y, ABOVE_BELL_ROOF);
+  let z = a.center[1] + Math.sin(angle) * r * 0.7;
+  // 보신각 바로 위면 보신각 앞(카메라 쪽)으로 옮김 — 지붕에 박히거나 지붕 뒤로 숨지 않게
+  if (overBellPavilion(x, z)) z = BELL_PLACE.center[1] + BELL_TERRACE.front + 1;
+  const dist = Math.hypot(x - VILLAGE_CAMERA.position[0], z - VILLAGE_CAMERA.position[2]);
+  const elev = a.minElevationDeg + hash01(id, 3) * (maxElevationDeg(topEdgeDeg) - a.minElevationDeg);
+  const y = Math.max(a.minHeight, heightAt(dist, elev));
   return { x, y, z, phase: hash01(id, 4) * Math.PI * 2 };
 }
 

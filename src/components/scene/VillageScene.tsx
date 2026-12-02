@@ -17,7 +17,7 @@ import {
 import PerfOverlay, { PerfProbe, type PerfOverlayHandle, type QualityStatus } from "./PerfOverlay";
 import { MEASURE_SECONDS, WARMUP_SECONDS, nextDpr, startDpr } from "./quality";
 import VillageGround from "./village/VillageGround";
-import { cameraFovFor } from "./village/camera";
+import { VILLAGE_CAMERA, cameraFovFor } from "./village/camera";
 import BosingakPlace from "./village/BosingakPlace";
 import SkyDeck from "./village/SkyDeck";
 import ArchBridge from "./village/ArchBridge";
@@ -37,8 +37,8 @@ const SKY_GLOW = new Color("#f29350");
 const FOG = "#5b5488"; // 예전 #3a3560 은 너무 어두워 먼 산·건물이 검게 물들었다
 
 // 마을을 비스듬히 내려다보는 고정 카메라 (콘셉트 이미지처럼 위에서 앞쪽으로)
-const CAMERA_POSITION = new Vector3(0, 8.5, 13);
-const CAMERA_TARGET = new Vector3(0, 1, -7);
+const CAMERA_POSITION = new Vector3(...VILLAGE_CAMERA.position);
+const CAMERA_TARGET = new Vector3(...VILLAGE_CAMERA.target);
 
 // 하늘: 안쪽에서 보는 큰 구. 높이(y)에 따라 남색 → 보라 → 지평선, 앞쪽(해 뜨는 방향 -z) 지평선만 주황빛
 const skyVertex = /* glsl */ `

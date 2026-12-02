@@ -10,6 +10,7 @@ import { useFormStatus } from "react-dom";
 import { sendWishAction, type SendWishState } from "@/app/wishActions";
 import { LANTERN_COLOR_INFO, countChars } from "@/lib/wishes/lanternColors";
 import { emitWishSent } from "@/lib/wishes/wishEvents";
+import { CloseX } from "./WishCard";
 import { MAX_WISH_LENGTH, type LanternColor } from "@/lib/wishes/rules";
 
 const INITIAL: SendWishState = { status: "idle" };
@@ -64,9 +65,7 @@ function WishForm({ onClose }: { onClose: () => void }): React.ReactNode {
           {state.wish.nickname ? <>‘{state.wish.nickname}’ 이름으로 올렸어요.</> : null}
           {state.wish.message === null ? " 비공개라 글은 나만 볼 수 있어요." : null}
         </p>
-        <button type="button" onClick={onClose} className="w-full rounded-2xl bg-white/15 py-3 font-semibold">
-          닫기
-        </button>
+        <p className="text-xs text-sub">등불이 소원등 광장에서 떠올라요…</p>
       </div>
     );
   }
@@ -198,16 +197,12 @@ export default function WishComposer(): React.ReactNode {
             aria-modal="true"
             aria-labelledby={titleId}
             onClick={(e): void => e.stopPropagation()}
-            className="max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-3xl bg-[#1c1a33]/95 px-5 py-5 text-ink shadow-2xl ring-1 ring-white/10 backdrop-blur"
+            className="relative max-h-[90dvh] w-full max-w-sm overflow-y-auto rounded-3xl bg-[#1c1a33]/95 px-5 py-5 text-ink shadow-2xl ring-1 ring-white/10 backdrop-blur"
           >
-            <div className="mb-3 flex items-center justify-between">
-              <h2 id={titleId} className="text-lg font-bold">
-                소원 등불 날리기
-              </h2>
-              <button type="button" onClick={close} className="rounded-full px-2 py-1 text-sm text-sub" aria-label="닫기">
-                닫기
-              </button>
-            </div>
+            <CloseX onClick={close} />
+            <h2 id={titleId} className="mb-3 pr-8 text-lg font-bold">
+              소원 등불 날리기
+            </h2>
             <WishForm key={formKey} onClose={close} />
           </div>
         </div>
