@@ -17,3 +17,17 @@ export function pickNickname(rand: () => number): string {
   const noun = NICKNAME_NOUNS[Math.floor(rand() * NICKNAME_NOUNS.length)] ?? NICKNAME_NOUNS[0];
   return `${adjective} ${noun}`;
 }
+
+/**
+ * 기기(익명 쿠키)마다 늘 같은 닉네임 — 익명 판별값(HMAC hex)에서 정해진 규칙으로 뽑는다.
+ * 같은 기기에서 날린 소원은 닉네임이 같아서 "내 소원"·하늘에서 한 사람으로 보인다.
+ * DB·쿠키를 더 만들지 않음. 조합이 256개라 다른 사람과 겹칠 수는 있다 (닉네임은 보여 주는 이름일 뿐, 내 것 판단엔 안 씀).
+ * 판별값이 이상하면(16진수 아님·짧음) 첫 조합으로.
+ */
+export function nicknameForClient(clientHash: string): string {
+  const parts = [clientHash.slice(0, 8), clientHash.slice(8, 16)].map((hex) =>
+    /^[0-9a-f]{8}$/i.test(hex) ? parseInt(hex, 16) / 2 ** 32 : 0,
+  );
+  let i = 0;
+  return pickNickname(() => parts[i++] ?? 0);
+}
