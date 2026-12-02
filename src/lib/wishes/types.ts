@@ -24,3 +24,15 @@ export interface MyWish {
   hidden: boolean;
   createdAt: string;
 }
+
+/** 관리자 화면용 — 공개 소원만 글을 보여 줌 (비공개 글은 관리자에게도 안 보임: "글은 나만 볼 수 있어요" 약속) */
+export interface AdminWish {
+  id: number;
+  message: string | null;
+  nickname: string;
+  color: LanternColor;
+  isPublic: boolean;
+  reportCount: number;
+  hiddenReason: "reports" | "admin" | null;
+  createdAt: string;
+}

@@ -13,7 +13,7 @@ import {
   type LanternPlace,
   type RecentCounts,
 } from "./rules";
-import type { MyWish, PublicWish } from "./types";
+import type { AdminWish, MyWish, PublicWish } from "./types";
 
 /**
  * 소원 저장소 — 소원 전용 Neon 프로젝트 (서버 전용 환경변수). 테이블 정의는 db/wishes.sql.
@@ -175,4 +175,57 @@ export async function reportWish(wishId: number, reporterHash: string): Promise<
   if (!row || row.found === 0) return { result: "not_found", hidden: false };
   if (row.inserted === 0) return { result: "already_reported", hidden: false };
   return { result: "reported", hidden: row.hidden };
+}
+
+/** 관리자 목록 — 신고 많은 순 → 최근 순, 숨긴 것도 포함 (최근 200개). 비공개 글은 SQL 에서 빼고 가져옴 */
+export async function listAdminWishes(): Promise<AdminWish[]> {
+  const rows = (await db()`
+    select id, case when is_public then message else null end as message, nickname, color, is_public,
+           report_count, hidden_reason, created_at
+    from wishes
+    order by report_count desc, created_at desc
+    limit 200
+  `) as {
+    id: string;
+    message: string | null;
+    nickname: string;
+    color: string;
+    is_public: boolean;
+    report_count: number;
+    hidden_reason: string | null;
+    created_at: string | Date;
+  }[];
+  return rows.map((r) => ({
+    id: Number(r.id),
+    message: r.message,
+    nickname: r.nickname,
+    color: toLanternColor(r.color) ?? "orange",
+    isPublic: r.is_public,
+    reportCount: r.report_count,
+    hiddenReason: r.hidden_reason === "reports" || r.hidden_reason === "admin" ? r.hidden_reason : null,
+    createdAt: new Date(r.created_at).toISOString(),
+  }));
+}
+
+/** 관리자가 숨김 */
+export async function adminHideWish(id: number): Promise<boolean> {
+  const rows = (await db()`
+    update wishes set hidden_reason = 'admin', hidden_at = now()
+    where id = ${id}
+    returning id
+  `) as { id: string }[];
+  return rows.length > 0;
+}
+
+/**
+ * 관리자가 복구 — 다시 공개하고 신고 수를 0으로 (그대로 두면 다음 신고 한 번에 바로 다시 숨겨짐).
+ * 이미 신고한 사람 기록(wish_reports)은 남겨 같은 사람이 또 신고해도 세지 않음
+ */
+export async function adminRestoreWish(id: number): Promise<boolean> {
+  const rows = (await db()`
+    update wishes set hidden_reason = null, hidden_at = null, report_count = 0
+    where id = ${id}
+    returning id
+  `) as { id: string }[];
+  return rows.length > 0;
 }
