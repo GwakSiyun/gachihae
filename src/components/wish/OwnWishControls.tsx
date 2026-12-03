@@ -5,7 +5,7 @@ import { useId, useState, useTransition } from "react";
 import { deleteWishAction, editWishAction } from "@/app/wishActions";
 import { countChars, formatWishTime } from "@/lib/wishes/lanternColors";
 import { forgetMine } from "@/lib/wishes/myWishes";
-import { MAX_WISH_LENGTH } from "@/lib/wishes/rules";
+import { MAX_WISH_LENGTH, type LanternPlace } from "@/lib/wishes/rules";
 import type { MyWish, PublicWish } from "@/lib/wishes/types";
 import { emitWishHidden, emitWishUpdated } from "@/lib/wishes/wishEvents";
 
@@ -14,6 +14,7 @@ type Mode = "view" | "edit" | "confirm";
 interface OwnWishControlsProps {
   wishId: number;
   createdAt: string;
+  place: LanternPlace;
   /** 서버에서 확인한 내 소원 (불러오는 중·실패면 null) */
   own: MyWish | null;
   loading: boolean;
@@ -27,6 +28,7 @@ const subButton = "rounded-2xl bg-white/10 py-3 text-sm font-semibold transition
 export default function OwnWishControls({
   wishId,
   createdAt,
+  place,
   own,
   loading,
   onEdited,
@@ -137,7 +139,7 @@ export default function OwnWishControls({
   return (
     <div className="space-y-2">
       <p className="h-5 text-center text-xs leading-5 text-sub">
-        {own?.hidden ? "숨겨진 소원이라 고칠 수 없어요" : `${formatWishTime(createdAt)}에 날린 소원`}
+        {own?.hidden ? "숨겨진 소원이라 고칠 수 없어요" : `${formatWishTime(createdAt)}에 ${place === "river" ? "띄운" : "날린"} 소원`}
       </p>
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={startEdit} disabled={loading || !canEdit} className={subButton}>

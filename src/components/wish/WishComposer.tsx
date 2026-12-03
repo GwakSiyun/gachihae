@@ -1,10 +1,11 @@
 "use client";
 
-// 소원 쓰기 — 화면 아래 [소원 쓰기] 버튼 → 화면 가운데 작성 창(모달) → [날리기]
+// 소원 쓰기 — 화면 아래 [소원 쓰기] 버튼 → 화면 가운데 작성 창(모달) → [하늘로 날리기] 또는 [강에 띄우기]
 // 저장은 Server Action(sendWishAction)이 한다. 브라우저는 DB 에 직접 닿지 않음.
 // 이 창의 글자 수 안내는 편의용이고, 길이·금지어·개인정보·도배 검사는 서버가 다시 해서 최종 결정한다.
 // (금지어 목록은 브라우저로 보내지 않으려고 여기서 검사하지 않음)
-// 저장되면 3D 장면에 알려 내 등불이 소원등 광장에서 떠오르고, 작성 창은 잠깐 결과를 보여 준 뒤 저절로 닫힌다
+// 저장되면 3D 장면에 알려 내 등불이 소원등 광장에서 떠오르거나(하늘) 강가 팻말 앞에서 흘러가고(강),
+// 작성 창은 잠깐 결과를 보여 준 뒤 저절로 닫힌다
 import { useActionState, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { sendWishAction, type SendWishState } from "@/app/wishActions";
@@ -16,16 +17,23 @@ import { MAX_WISH_LENGTH, type LanternColor } from "@/lib/wishes/rules";
 
 const INITIAL: SendWishState = { status: "idle" };
 
-function SubmitButton({ disabled }: { disabled: boolean }): React.ReactNode {
-  const { pending } = useFormStatus();
+/**
+ * [날리기](하늘, 주황) · [띄우기](강, 물빛) — 누른 버튼의 place 값이 폼과 함께 서버로 간다.
+ * 어느 쪽을 눌렀는지는 서버가 다시 검사한다 (sky·river 만 허용).
+ */
+function SubmitButtons({ disabled }: { disabled: boolean }): React.ReactNode {
+  const { pending, data } = useFormStatus();
+  const sending = pending ? (data?.get("place") === "river" ? "river" : "sky") : null;
+  const base = "rounded-2xl py-3.5 text-base font-bold shadow-lg transition active:scale-[0.98] disabled:opacity-50";
   return (
-    <button
-      type="submit"
-      disabled={disabled || pending}
-      className="w-full rounded-2xl bg-[#ff9d4d] py-3.5 text-base font-bold text-[#2a1606] shadow-lg transition active:scale-[0.98] disabled:opacity-50"
-    >
-      {pending ? "날리는 중…" : "날리기"}
-    </button>
+    <div className="grid grid-cols-2 gap-2">
+      <button type="submit" name="place" value="sky" disabled={disabled || pending} className={`${base} bg-[#ff9d4d] text-[#2a1606]`}>
+        {sending === "sky" ? "날리는 중…" : "하늘로 날리기"}
+      </button>
+      <button type="submit" name="place" value="river" disabled={disabled || pending} className={`${base} bg-[#7cc7e8] text-[#06222e]`}>
+        {sending === "river" ? "띄우는 중…" : "강에 띄우기"}
+      </button>
+    </div>
   );
 }
 
@@ -62,12 +70,14 @@ function WishForm({ onClose }: { onClose: () => void }): React.ReactNode {
   if (state.status === "sent") {
     return (
       <div className="space-y-4 text-center">
-        <p className="text-lg font-bold">소원을 날렸어요</p>
+        <p className="text-lg font-bold">{state.wish.place === "river" ? "소원을 강에 띄웠어요" : "소원을 날렸어요"}</p>
         <p className="text-sm text-sub">
           {state.wish.nickname ? <>‘{state.wish.nickname}’ 이름으로 올렸어요.</> : null}
           {state.wish.message === null ? " 비공개라 글은 나만 볼 수 있어요." : null}
         </p>
-        <p className="text-xs text-sub">등불이 소원등 광장에서 떠올라요…</p>
+        <p className="text-xs text-sub">
+          {state.wish.place === "river" ? "등불이 강가 팻말 앞에서 흘러가요…" : "등불이 소원등 광장에서 떠올라요…"}
+        </p>
       </div>
     );
   }
@@ -141,12 +151,10 @@ function WishForm({ onClose }: { onClose: () => void }): React.ReactNode {
           ))}
         </div>
         <p className="mt-1.5 text-xs text-sub">
-          {isPublic ? "등불과 글이 다른 사람 하늘에도 보여요." : "등불은 보이지만 글은 나만 볼 수 있어요."}
+          {isPublic ? "등불과 글이 다른 사람 마을에도 보여요." : "등불은 보이지만 글은 나만 볼 수 있어요."}
         </p>
       </fieldset>
 
-      {/* 하늘(날리기) 고정 — 강(띄우기)은 나중 버전 */}
-      <input type="hidden" name="place" value="sky" />
       <input ref={sourceRef} type="hidden" name="source" defaultValue="" />
       {/* 봇 막기: 사람에겐 안 보이는 칸 (채워지면 서버가 저장하지 않음) */}
       <input
@@ -164,7 +172,7 @@ function WishForm({ onClose }: { onClose: () => void }): React.ReactNode {
         </p>
       ) : null}
 
-      <SubmitButton disabled={length === 0 || tooLong} />
+      <SubmitButtons disabled={length === 0 || tooLong} />
       <p className="text-center text-[11px] text-sub">로그인 없이 익명으로 올라가요. 전화번호·이메일 같은 개인정보는 적지 마세요.</p>
     </form>
   );

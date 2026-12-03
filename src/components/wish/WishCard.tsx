@@ -147,6 +147,7 @@ export default function WishCard(): React.ReactNode {
               key={wish.id}
               wishId={wish.id}
               createdAt={wish.createdAt}
+              place={wish.place}
               own={own}
               loading={loadingOwn}
               onEdited={(next, message): void => {
@@ -180,7 +181,7 @@ export default function WishCard(): React.ReactNode {
             </div>
           ) : (
             <div className="space-y-2">
-              <p className="h-5 text-center text-xs leading-5 text-sub">{formatWishTime(wish.createdAt)}에 날린 소원</p>
+              <p className="h-5 text-center text-xs leading-5 text-sub">{formatWishTime(wish.createdAt)}에 {wish.place === "river" ? "띄운" : "날린"} 소원</p>
             <div className="grid grid-cols-2 gap-2 text-sm">
               <button type="button" onClick={hide} className="rounded-2xl bg-white/10 py-3 font-semibold transition hover:bg-white/20">
                 숨기기

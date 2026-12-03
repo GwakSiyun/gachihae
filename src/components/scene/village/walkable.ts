@@ -1,7 +1,7 @@
 // 캐릭터가 걸을 수 있는 곳 — 순수 함수 (테스트 대상). v2 걷기용.
 // 1) 높이 지도: 어디에 서면 발 높이가 몇 m인지 (바닥 0 · 소원등 광장 1.2 · 보신각 축대 2.4 · 계단은 경사 · 아치 다리는 볼록)
 // 2) 한 걸음 규칙: 한 번에 MAX_STEP 보다 크게 오르내리지 못함 → 축대 벽은 계단으로만 오르고, 위에서 뛰어내리지도 못함
-// 3) 막힘: 강물(다리 위 제외) · 마을 밖 눈 언덕 · 나무 · 석등 · 팻말 · 소원등 광장 울타리 · 보신각 기단
+// 3) 막힘: 강물(다리 위 제외) · 마을 밖 눈 언덕 · 나무 · 석등 · 팻말(소원등 광장·보신각·강가) · 소원등 광장 울타리 · 보신각 기단
 // 4) 부딪히면 벽을 따라 미끄러짐 (딱 멈추지 않게)
 // 배치 값은 마을 모델(places · riverLayout · decorLayout · BellPavilion · SkyDeck)과 같은 값을 쓴다.
 import { PLAZA } from "./ground";
@@ -18,6 +18,7 @@ import {
   stepsFor,
   type Vec2,
 } from "./places";
+import { RIVER_SIGN } from "./riverLanternLayout";
 import { RIVER_BANK, RIVER_WIDTH, bridge, bridgeArchY, deckStoneBridge, distanceToRiver } from "./riverLayout";
 
 export const WALK = {
@@ -70,6 +71,7 @@ function circleObstacles(): Circle[] {
     ...BELL_FRONT_LANTERNS.map(([x, z]) => ({ x: bx + x, z: bz + z, r: LANTERN_R })),
     { x: bx + BELL_SIGN[0], z: bz + BELL_SIGN[1], r: SIGN_R },
     { x: DECK_SIGN.position[0], z: DECK_SIGN.position[1], r: DECK_SIGN.halfWidth * 0.8 },
+    { x: RIVER_SIGN.position[0], z: RIVER_SIGN.position[1], r: RIVER_SIGN.halfWidth * 0.8 },
   ];
 }
 

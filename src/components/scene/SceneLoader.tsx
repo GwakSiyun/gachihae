@@ -11,6 +11,6 @@ const VillageScene = dynamic(() => import("./VillageScene"), {
   loading: () => null,
 });
 
-export default function SceneLoader({ wishes }: { wishes: PublicWish[] }): React.ReactNode {
-  return <VillageScene wishes={wishes} />;
+export default function SceneLoader({ wishes, riverWishes }: { wishes: PublicWish[]; riverWishes: PublicWish[] }): React.ReactNode {
+  return <VillageScene wishes={wishes} riverWishes={riverWishes} />;
 }
