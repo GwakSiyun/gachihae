@@ -14,6 +14,8 @@ import { PALETTE } from "./palette";
 const STONE = PALETTE.stone;
 const STONE_EDGE = PALETTE.stoneDark;
 const PATH = PALETTE.path;
+/** 돌길 판 가운데 높이 — 윗면 0.07: 돌 광장 테두리(0.08)·쉼터 밑으로 들어가게 (VillageScene 돌길과 같은 값) */
+const PATH_Y = 0.04;
 const SNOW = PALETTE.snow;
 const WOOD = PALETTE.wood;
 
@@ -90,7 +92,7 @@ export default function SkyDeck(): React.ReactNode {
     <group>
       {/* 돌 광장 → 소원등 광장 돌길 (강 앞뒤 두 토막) */}
       {pathPieces.map((piece) => (
-        <mesh key={piece.center[0]} position={[piece.center[0], 0.05, piece.center[1]]} rotation={[0, piece.rotationY, 0]}>
+        <mesh key={piece.center[0]} position={[piece.center[0], PATH_Y, piece.center[1]]} rotation={[0, piece.rotationY, 0]}>
           <boxGeometry args={[1.5, 0.06, piece.length]} />
           <meshLambertMaterial color={PATH} />
         </mesh>

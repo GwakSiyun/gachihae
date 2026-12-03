@@ -1,13 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { FLAT_RADIUS, PLAZA, groundHeight } from "./ground";
-import { BELL_PLACE, BELL_TERRACE, RESERVED_SPOTS, SKY_DECK, STEP, bellTerraceStairsBottom, deckPath, deckStairsLength, stepsFor, bellPath, deckEntranceAngle, deckEntranceLanterns, deckFencePosts, deckFenceRails, pathBetween } from "./places";
+import { PLAZA, groundHeight } from "./ground";
+import { BELL_PLACE, BELL_TERRACE, DECK_SIGN, RESERVED_SPOTS, SKY_DECK, STEP, bellDeckPath, bellTerraceStairsBottom, deckPath, deckStairsLength, stepsFor, bellPath, deckEntranceAngle, deckEntranceLanterns, deckFencePosts, deckFenceRails, pathBetween } from "./places";
 
 describe("소원등 광장 배치", () => {
   it("평평한 마을 안, 가운데 광장과 겹치지 않음", () => {
     expect(groundHeight(SKY_DECK.center[0], SKY_DECK.center[1])).toBe(0);
     const d = Math.hypot(SKY_DECK.center[0] - PLAZA.center[0], SKY_DECK.center[1] - PLAZA.center[1]);
     expect(d).toBeGreaterThan(SKY_DECK.radius + PLAZA.radius + 1);
-    expect(d + SKY_DECK.radius).toBeLessThan(FLAT_RADIUS);
+    // 광장 둘레 어디나 평평한 땅 (평평한 범위는 마을 중심 기준이라 광장 둘레 점을 직접 확인)
+    for (let i = 0; i < 16; i += 1) {
+      const ang = (i / 16) * Math.PI * 2;
+      const r = SKY_DECK.radius + 1;
+      expect(groundHeight(SKY_DECK.center[0] + Math.cos(ang) * r, SKY_DECK.center[1] + Math.sin(ang) * r)).toBe(0);
+    }
+  });
+
+  it("보신각 축대와 사이에 길이 지나갈 틈 (2m 이상)", () => {
+    const gapX = SKY_DECK.center[0] - SKY_DECK.radius - (BELL_PLACE.center[0] + BELL_TERRACE.halfWidth);
+    expect(gapX).toBeGreaterThan(2);
   });
 
   it("돌길은 두 원의 가장자리 사이만큼 (안쪽으로 파고들지 않음)", () => {
@@ -171,5 +181,29 @@ describe("소원등 광장 울타리 가로대", () => {
       const diff = Math.abs(Math.atan2(Math.sin(a - entrance), Math.cos(a - entrance)));
       expect(diff).toBeGreaterThan(0.45);
     }
+  });
+});
+
+describe("보신각 ↔ 소원등 광장 돌길", () => {
+  it("보신각 계단 아래에서 소원등 광장 계단 아래까지, 강을 건너지 않음", async () => {
+    const { distanceToRiver, RIVER_WIDTH, segmentEnds } = await import("./riverLayout");
+    const p = bellDeckPath();
+    const [a, b] = segmentEnds(p);
+    expect(a[1]).toBeCloseTo(BELL_PLACE.center[1] + bellTerraceStairsBottom(), 6);
+    expect(Math.hypot(b[0] - SKY_DECK.center[0], b[1] - SKY_DECK.center[1])).toBeCloseTo(SKY_DECK.radius + deckStairsLength(), 6);
+    for (let i = 0; i <= 20; i += 1) {
+      const t = i / 20;
+      expect(distanceToRiver(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)).toBeGreaterThan(RIVER_WIDTH / 2 + 0.5);
+    }
+  });
+
+  it("팻말이 새 길을 막지 않음 (1.5m 이상)", async () => {
+    const { segmentEnds } = await import("./riverLayout");
+    const [a, b] = segmentEnds(bellDeckPath());
+    const [x, z] = DECK_SIGN.position;
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+    expect(Math.hypot(x - (a[0] + dx * t), z - (a[1] + dz * t))).toBeGreaterThan(1.5);
   });
 });
