@@ -151,8 +151,11 @@ export function deckFenceRails(posts: readonly Vec2[]): PathSegment[] {
 }
 
 /** 돌 광장 가장자리 → 소원등 광장 계단 맨 아래 돌길 */
+/** 돌길 끝을 계단 첫 칸 밑으로 이만큼 더 넣음 (m) — 계단 앞에서 길이 끊겨 보이지 않게 */
+export const PATH_UNDER_STAIRS = 0.4;
+
 export function deckPath(): PathSegment {
-  return pathBetween(PLAZA.center, PLAZA.radius, SKY_DECK.center, SKY_DECK.radius + deckStairsLength());
+  return pathBetween(PLAZA.center, PLAZA.radius, SKY_DECK.center, SKY_DECK.radius + deckStairsLength() - PATH_UNDER_STAIRS);
 }
 
 /** 입구 양옆 석등 두 개 — 계단 바깥 바닥, 계단 양옆 */
@@ -171,9 +174,10 @@ export function deckEntranceLanterns(): [Vec2, Vec2] {
  * 보신각 축대와 소원등 광장 사이 눈 바닥을 지나감 (강은 건너지 않음)
  */
 export function bellDeckPath(): PathSegment {
-  const start: Vec2 = [BELL_PLACE.center[0], BELL_PLACE.center[1] + bellTerraceStairsBottom()];
+  // 양 끝 모두 계단 첫 칸 밑으로 조금 들어가게 (끊겨 보이지 않게)
+  const start: Vec2 = [BELL_PLACE.center[0], BELL_PLACE.center[1] + bellTerraceStairsBottom() - PATH_UNDER_STAIRS];
   const a = deckEntranceAngle();
-  const reach = SKY_DECK.radius + deckStairsLength();
+  const reach = SKY_DECK.radius + deckStairsLength() - PATH_UNDER_STAIRS;
   const tip: Vec2 = [SKY_DECK.center[0] + Math.cos(a) * reach, SKY_DECK.center[1] + Math.sin(a) * reach];
   return pathBetween(start, 0, tip, 0);
 }

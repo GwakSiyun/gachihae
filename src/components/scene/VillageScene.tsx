@@ -193,10 +193,11 @@ function BellPath(): React.ReactNode {
           <meshLambertMaterial color={PALETTE.path} />
         </mesh>
       ))}
-      {/* 다른 길보다 5mm 낮게 — 양 끝에서 다른 길과 겹쳐도 같은 높이가 아니라 깜빡이지 않음 (색이 같아 한 길처럼 보임) */}
-      <mesh position={[toDeck.center[0], PATH_Y - 0.005, toDeck.center[1]]} rotation={[0, toDeck.rotationY, 0]}>
+      {/* 다른 길과 같은 높이 (높이 차가 있으면 겹친 곳에 각진 턱이 보임) — 겹친 곳은 "항상 뒤에 그리기"로 깜빡임 방지,
+          색이 같아 한 길로 이어져 보임 */}
+      <mesh position={[toDeck.center[0], PATH_Y, toDeck.center[1]]} rotation={[0, toDeck.rotationY, 0]}>
         <boxGeometry args={[BELL_DECK_PATH_HALF * 2, 0.06, toDeck.length]} />
-        <meshLambertMaterial color={PALETTE.path} />
+        <meshLambertMaterial color={PALETTE.path} polygonOffset polygonOffsetFactor={1} polygonOffsetUnits={2} />
       </mesh>
     </>
   );
