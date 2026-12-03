@@ -13,6 +13,7 @@ import MyWishes from "@/components/wish/MyWishes";
 import WishCard from "@/components/wish/WishCard";
 import WishComposer from "@/components/wish/WishComposer";
 import Onboarding from "@/components/Onboarding";
+import NewYearCountdown from "@/components/NewYearCountdown";
 import { type PublicWish } from "@/lib/wishes/types";
 
 // 첫 화면 client 묶음 — 온보딩은 저장된 캐릭터가 없을 때 한 번만 (새로고침해도 다시 안 나옴)
@@ -31,6 +32,8 @@ export default function HomeClient({ wishes, riverWishes }: { wishes: PublicWish
           }
         />
       )}
+
+      <NewYearCountdown />
 
       <header className="pointer-events-none absolute left-0 top-0 pl-[max(env(safe-area-inset-left),1rem)] pt-[max(env(safe-area-inset-top),0.9rem)]">
         <h1 className="text-xl font-bold tracking-tight drop-shadow">같이해맞이</h1>
