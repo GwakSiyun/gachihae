@@ -10,6 +10,7 @@ import { useActionState, useCallback, useEffect, useId, useRef, useState } from 
 import { useFormStatus } from "react-dom";
 import { sendWishAction, type SendWishState } from "@/app/wishActions";
 import { LANTERN_COLOR_INFO, countChars } from "@/lib/wishes/lanternColors";
+import { useProfile } from "@/lib/player/profile";
 import { rememberMine } from "@/lib/wishes/myWishes";
 import { emitWishSent, onComposerOpen } from "@/lib/wishes/wishEvents";
 import { CloseX } from "./WishCard";
@@ -43,6 +44,7 @@ function SubmitButton({ place, disabled }: { place: WishPlace; disabled: boolean
 
 /** 작성 폼 — 닫았다 다시 열면 key 가 바뀌어 처음 상태로 */
 function WishForm({ place, onClose }: { place: WishPlace; onClose: () => void }): React.ReactNode {
+  const { profile } = useProfile();
   const [state, formAction] = useActionState(sendWishAction, INITIAL);
   const [message, setMessage] = useState<string>("");
   const [color, setColor] = useState<LanternColor>("orange");
@@ -160,6 +162,8 @@ function WishForm({ place, onClose }: { place: WishPlace; onClose: () => void })
       </fieldset>
 
       <input ref={sourceRef} type="hidden" name="source" defaultValue="" />
+      {/* 온보딩에서 정한 닉네임 (없으면 서버가 기기별 닉네임) — 서버가 금지어·길이를 다시 검사 */}
+      <input type="hidden" name="nickname" value={profile?.nickname ?? ""} />
       {/* 봇 막기: 사람에겐 안 보이는 칸 (채워지면 서버가 저장하지 않음) */}
       <input
         type="text"
