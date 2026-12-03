@@ -25,6 +25,7 @@ import {
   orbitPosition,
   turnToward,
   zoomByPinch,
+  zoomByTouchpad,
   zoomByWheel,
 } from "./followCamera";
 
@@ -107,7 +108,9 @@ export default function PlayerController(): React.ReactNode {
     };
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault(); // 페이지가 같이 스크롤·확대되지 않게
-      distance.current = zoomByWheel(distance.current, e.deltaY);
+      // 줄 단위로 오는 휠(deltaMode 1)은 픽셀로 바꿈. 터치패드 핀치는 Ctrl+휠로 오고 값이 작아 따로
+      const deltaY = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY;
+      distance.current = e.ctrlKey ? zoomByTouchpad(distance.current, deltaY) : zoomByWheel(distance.current, deltaY);
     };
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("wheel", onWheel, { passive: false });

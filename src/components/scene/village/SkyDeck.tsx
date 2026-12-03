@@ -1,9 +1,9 @@
-'use client';
+"use client";
 
 // 소원등 날리기 광장 — 돌 축대 위 둥근 광장(눈) + 나무 울타리(기둥·눈 모자·가로대 2줄, 입구는 비움) + 광장 쪽 계단 + 돌 광장에서 오는 돌길(강 위 낮은 돌다리) + 계단 양옆 석등 2개 + 팻말
 // 외부 3D 파일 없음. 울타리 기둥·눈 모자는 인스턴싱
-import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Object3D, type InstancedMesh } from 'three';
+import { useLayoutEffect, useMemo, useRef } from "react";
+import { Object3D, type InstancedMesh } from "three";
 import {
   DECK_SIGN,
   SKY_DECK,
@@ -11,12 +11,12 @@ import {
   deckEntranceLanterns,
   deckFencePosts,
   deckFenceRails,
-} from './places';
-import { deckPathAroundStream, deckStoneBridge } from './riverLayout';
-import { Stairs } from './Terrace';
-import Signpost from './Signpost';
-import StoneLantern from './StoneLantern';
-import { PALETTE } from './palette';
+} from "./places";
+import { deckPathAroundStream, deckStoneBridge } from "./riverLayout";
+import { Stairs } from "./Terrace";
+import Signpost from "./Signpost";
+import StoneLantern from "./StoneLantern";
+import { PALETTE } from "./palette";
 
 const STONE = PALETTE.stone;
 const STONE_EDGE = PALETTE.stoneDark;
@@ -201,7 +201,7 @@ export default function SkyDeck(): React.ReactNode {
       ))}
       <Signpost
         title="소원등 날리기"
-        sub="하늘로 소원을 날려보세요"
+        sub="하늘로 소원을 날려 보세요"
         position={[DECK_SIGN.position[0], 0, DECK_SIGN.position[1]]}
         rotationY={DECK_SIGN.rotationY}
       />

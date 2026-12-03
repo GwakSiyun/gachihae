@@ -1,15 +1,15 @@
-'use client';
+"use client";
 
 // 장소 팻말 — 땅에 박힌 기둥 하나(판 가운데) + 옆으로 넓은 나무판 + 판 위 눈. 글자는 나무판 그림에 직접 그려서 3D로 같이 돈다.
 // 글자 그림은 512×256 캔버스 한 장 (이미지 파일·폰트 파일 없음, 기기 한글 글꼴 사용)
 // 글자 면은 조명 영향 없이(MeshBasic) 그려 어두운 새벽에도 읽히게, 나머지 나무는 조명 받음
-import { useEffect, useMemo } from 'react';
-import { CanvasTexture } from 'three';
-import { PALETTE } from './palette';
+import { useEffect, useMemo } from "react";
+import { CanvasTexture } from "three";
+import { PALETTE } from "./palette";
 
-const WOOD = '#7a4a2e';
-const WOOD_DARK = '#4f2f1e';
-const POST = '#3d2618';
+const WOOD = "#7a4a2e";
+const WOOD_DARK = "#4f2f1e";
+const POST = "#3d2618";
 const SNOW = PALETTE.snow;
 const FONT =
   '"Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif';
@@ -24,15 +24,15 @@ const POST_H = 1.7;
 function drawBoard(title: string, sub: string): CanvasTexture {
   const w = 1024;
   const h = Math.round((w * BOARD_H) / BOARD_W);
-  const canvas = document.createElement('canvas');
+  const canvas = document.createElement("canvas");
   canvas.width = w;
   canvas.height = h;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext("2d");
   if (ctx) {
     ctx.fillStyle = WOOD;
     ctx.fillRect(0, 0, w, h);
     // 나뭇결
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.12)";
     ctx.lineWidth = 2;
     for (const y of [0.3, 0.52, 0.74]) {
       ctx.beginPath();
@@ -51,16 +51,16 @@ function drawBoard(title: string, sub: string): CanvasTexture {
     ctx.strokeStyle = WOOD_DARK;
     ctx.lineWidth = 16;
     ctx.strokeRect(8, 8, w - 16, h - 16);
-    ctx.strokeStyle = 'rgba(255, 225, 180, 0.35)';
+    ctx.strokeStyle = "rgba(255, 225, 180, 0.35)";
     ctx.lineWidth = 3;
     ctx.strokeRect(22, 22, w - 44, h - 44);
     // 글자
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fff1d6';
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fff1d6";
     ctx.font = `800 128px ${FONT}`;
     ctx.fillText(title, w / 2, h * 0.42, w - 140);
-    ctx.fillStyle = '#f3d9ae';
+    ctx.fillStyle = "#f3d9ae";
     ctx.font = `600 68px ${FONT}`;
     ctx.fillText(sub, w / 2, h * 0.72, w - 100);
   }

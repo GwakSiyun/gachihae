@@ -21,9 +21,9 @@ export const FOLLOW = {
   /** 확대·축소 범위 (캐릭터에서 카메라까지 거리, m) */
   minDistance: 2.5,
   maxDistance: 12,
-  /** 마우스 휠 한 칸(deltaY 100)에 약 30% */
-  wheelZoom: 0.014,
-  /** 터치패드 스크롤 한 단계당 거리 변화율 (마우스보다 민감하게) */
+  /** 마우스 휠 한 칸(deltaY 약 100)에 약 16% — 0.014 는 한 칸에 4배라 끝에서 끝으로 튀었다 */
+  wheelZoom: 0.0015,
+  /** 터치패드 두 손가락 핀치(브라우저가 Ctrl+휠, 작은 deltaY 로 보냄) — 값이 작아서 더 민감하게 */
   touchpadZoom: 0.014,
 } as const;
 
@@ -97,8 +97,8 @@ export function keyboardVector(keys: ReadonlySet<string>): {
 } {
   const on = (...codes: string[]): boolean => codes.some((c) => keys.has(c));
   return {
-    x: (on('KeyD', 'ArrowRight') ? 1 : 0) - (on('KeyA', 'ArrowLeft') ? 1 : 0),
-    y: (on('KeyW', 'ArrowUp') ? 1 : 0) - (on('KeyS', 'ArrowDown') ? 1 : 0),
+    x: (on("KeyD", "ArrowRight") ? 1 : 0) - (on("KeyA", "ArrowLeft") ? 1 : 0),
+    y: (on("KeyW", "ArrowUp") ? 1 : 0) - (on("KeyS", "ArrowDown") ? 1 : 0),
   };
 }
 
@@ -111,7 +111,7 @@ export function zoomByWheel(distance: number, deltaY: number): number {
   return clampDistance(distance * Math.exp(deltaY * FOLLOW.wheelZoom));
 }
 
-/** 터치패드 스크롤 → 새 거리 (한 단계당 약 50% 변화) */
+/** 터치패드 두 손가락 핀치 → 새 거리 (Ctrl+휠 이벤트, 벌리면 가까이) */
 export function zoomByTouchpad(distance: number, delta: number): number {
   return clampDistance(distance * Math.exp(delta * FOLLOW.touchpadZoom));
 }
