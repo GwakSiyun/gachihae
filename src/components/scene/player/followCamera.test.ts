@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { FOLLOW, clampPitch, keyboardVector, moveVector, orbitPosition, turnToward } from "./followCamera";
+import {
+  FOLLOW,
+  clampDistance,
+  clampPitch,
+  keyboardVector,
+  moveVector,
+  orbitPosition,
+  turnToward,
+  zoomByPinch,
+  zoomByWheel,
+} from "./followCamera";
 
 describe("3인칭 카메라 위치", () => {
   it("처음엔 캐릭터 뒤(+z) 위쪽", () => {
@@ -49,5 +59,24 @@ describe("이동 방향 (카메라가 보는 쪽이 앞)", () => {
     expect(keyboardVector(new Set(["KeyW", "KeyD"]))).toEqual({ x: 1, y: 1 });
     expect(keyboardVector(new Set(["ArrowDown"]))).toEqual({ x: 0, y: -1 });
     expect(keyboardVector(new Set(["KeyA", "KeyD"]))).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe("확대·축소", () => {
+  it("범위 밖은 끝으로", () => {
+    expect(clampDistance(0.5)).toBe(FOLLOW.minDistance);
+    expect(clampDistance(99)).toBe(FOLLOW.maxDistance);
+  });
+
+  it("휠: 아래로 굴리면 멀리, 위로 굴리면 가까이", () => {
+    expect(zoomByWheel(6, 100)).toBeGreaterThan(6);
+    expect(zoomByWheel(6, -100)).toBeLessThan(6);
+    expect(zoomByWheel(6, 0)).toBe(6);
+  });
+
+  it("두 손가락: 벌리면 가까이, 모으면 멀리, 이상한 값은 그대로", () => {
+    expect(zoomByPinch(6, 100, 200)).toBeCloseTo(3, 6);
+    expect(zoomByPinch(6, 200, 100)).toBeCloseTo(12, 6);
+    expect(zoomByPinch(6, 0, 100)).toBe(6);
   });
 });
