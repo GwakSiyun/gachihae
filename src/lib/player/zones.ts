@@ -1,10 +1,10 @@
 // 가까이 가면 버튼이 뜨는 자리 — 순수 함수 (테스트 대상)
-// 소원등 광장(위 + 계단 아래에서 두 번째 칸부터) → [소원 날리기] · 강가 "소원등 띄우기" 팻말 → [소원 띄우기]
+// 소원등 광장(위 + 계단 아래에서 두 번째 칸부터) → [소원 날리기] · 강가 "소원등 띄우기" 팻말 → [소원 띄우기] · 보신각 종 앞 → [종 치기]
 // 캐릭터 위치(PlayerController)는 매 프레임 바뀌지만, 자리가 바뀔 때만 화면(DOM)에 알린다.
 import { RIVER_SIGN } from "../../components/scene/village/riverLanternLayout";
-import { SKY_DECK, STEP, deckEntranceAngle, deckStairsLength } from "../../components/scene/village/places";
+import { BELL_PLACE, SKY_DECK, STEP, deckEntranceAngle, deckStairsLength } from "../../components/scene/village/places";
 
-export type ZoneId = "deck" | "river";
+export type ZoneId = "deck" | "river" | "bell";
 
 /** 강가 팻말 둘레 반경 (m) */
 const RIVER_SIGN_RADIUS = 3.2;
@@ -24,8 +24,17 @@ function nearDeck(x: number, z: number): boolean {
   return along > 0 && along <= secondStepEnd && Math.abs(across) <= SKY_DECK.stairsWidth / 2 + 0.3;
 }
 
+/**
+ * 보신각 종 앞 — 종각 앞 계단 5칸을 올라 마루 위에 서면 (마루: 보신각 중심 기준 가로 ±4.2 · 세로 ±3.4).
+ * 축대 위 계단 앞에선 안 뜸 (계단을 올라가야 [종 치기])
+ */
+function nearBell(x: number, z: number): boolean {
+  return Math.abs(x - BELL_PLACE.center[0]) <= 4.2 && Math.abs(z - BELL_PLACE.center[1]) <= 3.4;
+}
+
 /** 지금 자리 (없으면 null) */
 export function zoneAt(x: number, z: number): ZoneId | null {
+  if (nearBell(x, z)) return "bell";
   if (nearDeck(x, z)) return "deck";
   if (Math.hypot(x - RIVER_SIGN.position[0], z - RIVER_SIGN.position[1]) <= RIVER_SIGN_RADIUS) return "river";
   return null;
@@ -39,7 +48,7 @@ export function emitZone(zone: ZoneId | null): void {
 }
 
 function isZone(value: unknown): value is ZoneId | null {
-  return value === null || value === "deck" || value === "river";
+  return value === null || value === "deck" || value === "river" || value === "bell";
 }
 
 export function onZone(handler: (zone: ZoneId | null) => void): () => void {

@@ -178,3 +178,22 @@ describe("다리 옆 틈", () => {
     expect(walkHeight(b.center[0] + 1.3, b.center[1] + b.length / 2 - 0.2)).toBeNull();
   });
 });
+
+describe("종각 마루", () => {
+  it("축대 위에서 종각 계단 5칸을 걸어 올라 마루(축대 + 1.9m)까지", () => {
+    const [bx, bz] = BELL_PLACE.center;
+    const start = { x: bx, z: bz + 6.6, y: BELL_TERRACE.height };
+    const end = walkTo(start, bx, bz + 2.2);
+    expect(near(end, bx, bz + 2.2)).toBe(true);
+    expect(end.y).toBeCloseTo(BELL_TERRACE.height + 1.9, 6);
+  });
+
+  it("마루 위 종·기둥에는 못 서고, 옆 난간 너머로 못 나감", () => {
+    const [bx, bz] = BELL_PLACE.center;
+    expect(walkHeight(bx, bz)).toBeNull(); // 종
+    expect(walkHeight(bx + 2.9, bz + 2.1)).toBeNull(); // 기둥
+    const top = { x: bx + 3, z: bz, y: BELL_TERRACE.height + 1.9 };
+    const end = walkTo(top, bx + 8, bz, 300);
+    expect(end.y).toBeCloseTo(BELL_TERRACE.height + 1.9, 6);
+  });
+});

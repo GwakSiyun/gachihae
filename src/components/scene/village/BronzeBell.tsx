@@ -6,8 +6,10 @@
 // - 유곽: 위쪽 네 군데 네모 칸(돌기 9개씩) / 당좌: 치는 자리 둥근 판(좌우)
 // - 용뉴(고리)·음통(소리 대롱) / 당목: 옆에 줄로 매단 통나무 (종 치는 나무)
 // 바닥 가까이 낮게 걸린 모습. 반복 부품(돌기 36개)은 인스턴싱
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { DoubleSide, LatheGeometry, Object3D, Vector2, type InstancedMesh } from "three";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { DoubleSide, LatheGeometry, Object3D, Vector2, type Group, type InstancedMesh } from "three";
+import { onBellStrike, strikePose } from "@/lib/bell/bellStrike";
 import { BELL_SHAPE, bellProfile } from "./bellProfile";
 
 const GOLD = "#d1a54c";
@@ -92,8 +94,26 @@ export default function BronzeBell({ top }: { top: number }): React.ReactNode {
   const hangHeight = BELL_TOTAL_HEIGHT + 0.15; // 종 바닥 기준 들보 높이 (대략)
   const logCenterX = -(strikeR + 0.12 + 0.85);
 
+  // 종 치기 — 버튼을 누르면 당목이 종을 치고(줄 매단 곳 축) 종도 살짝 흔들림 (bellStrike). 매 프레임 ref 로만
+  const getState = useThree((st) => st.get);
+  const struckAt = useRef<number | null>(null);
+  const bellSwing = useRef<Group>(null);
+  const logSwing = useRef<Group>(null);
+  useEffect((): (() => void) => onBellStrike((): void => {
+    struckAt.current = getState().clock.elapsedTime;
+  }), [getState]);
+  useFrame(({ clock }): void => {
+    const start = struckAt.current;
+    const pose = strikePose(start === null ? -1 : clock.elapsedTime - start);
+    if (bellSwing.current) bellSwing.current.rotation.z = pose.bell;
+    if (logSwing.current) logSwing.current.rotation.z = pose.log;
+  });
+
   return (
     <group position={[0, top - BELL_TOTAL_HEIGHT, 0]}>
+      {/* 종 — 거는 쇠(위)를 축으로 흔들림 */}
+      <group ref={bellSwing} position={[0, hangHeight, 0]}>
+      <group position={[0, -hangHeight, 0]}>
       {/* 몸통 — 입 안쪽도 보이게 양면 */}
       <mesh geometry={body}>
         <meshLambertMaterial color={GOLD} side={DoubleSide} />
@@ -146,17 +166,21 @@ export default function BronzeBell({ top }: { top: number }): React.ReactNode {
         <cylinderGeometry args={[0.045, 0.045, 0.2, 6]} />
         <meshLambertMaterial color="#3a3550" />
       </mesh>
-      {/* 당목 — 왼쪽 당좌를 겨눈 통나무를 줄 두 개로 매달기 */}
-      <mesh position={[logCenterX, strikeY, 0]} rotation={[0, 0, Math.PI / 2]}>
-        <cylinderGeometry args={[0.14, 0.14, 1.7, 10]} />
-        <meshLambertMaterial color={LOG} />
-      </mesh>
-      {[logCenterX + 0.6, logCenterX - 0.6].map((x) => (
-        <mesh key={x} position={[x, (strikeY + hangHeight) / 2, 0]}>
-          <cylinderGeometry args={[0.02, 0.02, hangHeight - strikeY, 4]} />
-          <meshLambertMaterial color={ROPE} />
+      </group>
+      </group>
+      {/* 당목 — 왼쪽 당좌를 겨눈 통나무를 줄 두 개로 매달기. 줄 매단 높이를 축으로 흔들림 (+ 가 종 쪽) */}
+      <group ref={logSwing} position={[logCenterX, hangHeight, 0]}>
+        <mesh position={[0, strikeY - hangHeight, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.14, 0.14, 1.7, 10]} />
+          <meshLambertMaterial color={LOG} />
         </mesh>
-      ))}
+        {[0.6, -0.6].map((dx) => (
+          <mesh key={dx} position={[dx, (strikeY - hangHeight) / 2, 0]}>
+            <cylinderGeometry args={[0.02, 0.02, hangHeight - strikeY, 4]} />
+            <meshLambertMaterial color={ROPE} />
+          </mesh>
+        ))}
+      </group>
     </group>
   );
 }
