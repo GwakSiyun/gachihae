@@ -8,6 +8,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { Vector3, type Group } from "three";
 import { joystickInput } from "@/lib/player/joystickInput";
+import { playerState } from "@/lib/player/playerState";
 import { emitZone, zoneAt, type ZoneId } from "@/lib/player/zones";
 import Character from "../character/Character";
 import { HANBOK_COLORS } from "../character/characterLook";
@@ -112,6 +113,10 @@ export default function PlayerController(): React.ReactNode {
     speed.current += (Math.min(1, moved) - speed.current) * Math.min(1, dt * 12);
 
     const p = pos.current;
+    // 미니맵이 읽는 내 위치·방향
+    playerState.x = p.x;
+    playerState.z = p.z;
+    playerState.facing = facing.current;
     const nextZone = zoneAt(p.x, p.z);
     if (nextZone !== zone.current) {
       zone.current = nextZone;
