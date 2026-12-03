@@ -17,11 +17,12 @@ import {
 import PerfOverlay, { PerfProbe, type PerfOverlayHandle, type QualityStatus } from "./PerfOverlay";
 import { MEASURE_SECONDS, WARMUP_SECONDS, nextDpr, startDpr } from "./quality";
 import VillageGround from "./village/VillageGround";
-import { VILLAGE_CAMERA, cameraFovFor } from "./village/camera";
+import { VILLAGE_CAMERA } from "./village/camera";
 import BosingakPlace from "./village/BosingakPlace";
 import SkyDeck from "./village/SkyDeck";
 import ArchBridge from "./village/ArchBridge";
 import PathLanterns from "./village/PathLanterns";
+import PlayerController from "./player/PlayerController";
 import RiverLanterns from "./village/RiverLanterns";
 import { RIVER_SIGN } from "./village/riverLanternLayout";
 import Signpost from "./village/Signpost";
@@ -41,7 +42,6 @@ const FOG = "#5b5488"; // 예전 #3a3560 은 너무 어두워 먼 산·건물이
 
 // 마을을 비스듬히 내려다보는 고정 카메라 (콘셉트 이미지처럼 위에서 앞쪽으로)
 const CAMERA_POSITION = new Vector3(...VILLAGE_CAMERA.position);
-const CAMERA_TARGET = new Vector3(...VILLAGE_CAMERA.target);
 
 // 하늘: 안쪽에서 보는 큰 구. 높이(y)에 따라 남색 → 보라 → 지평선, 앞쪽(해 뜨는 방향 -z) 지평선만 주황빛
 const skyVertex = /* glsl */ `
@@ -211,29 +211,6 @@ function Ridges(): React.ReactNode {
 }
 
 
-/** 고정 카메라 + 아주 살짝 흔들림. 세로 폰에서도 마을 양옆이 잘리지 않게 화각을 화면 비율에 맞춘다 */
-function CameraRig(): null {
-  // 카메라는 useFrame 이 넘겨 주는 상태에서 꺼내 쓴다 (매 프레임 직접 움직이는 three.js 객체)
-  useFrame(({ clock, camera, size }): void => {
-    const t = clock.elapsedTime;
-    if (camera.type === "PerspectiveCamera" && "fov" in camera) {
-      const fov = cameraFovFor(size.width / Math.max(1, size.height));
-      if (Math.abs(camera.fov - fov) > 0.01) {
-        camera.fov = fov;
-        camera.updateProjectionMatrix();
-      }
-    }
-    camera.position.set(
-      CAMERA_POSITION.x + Math.sin(t * 0.15) * 0.15,
-      CAMERA_POSITION.y + Math.sin(t * 0.21) * 0.05,
-      CAMERA_POSITION.z,
-    );
-    camera.lookAt(CAMERA_TARGET);
-  });
-  return null;
-}
-
-/** 첫 2초 뒤 4초 동안 평균 FPS를 재서, 느리면 한 번만 해상도를 낮춘다 (quality.ts 규칙) */
 function AdaptiveDpr({ statusRef }: { statusRef: RefObject<QualityStatus> }): null {
   const gl = useThree((s) => s.gl);
   const setDpr = useThree((s) => s.setDpr);
@@ -282,7 +259,7 @@ export default function VillageScene({ wishes, riverWishes }: { wishes: PublicWi
   return (
     <>
       <Canvas
-        className="!absolute inset-0"
+        className="!absolute inset-0 touch-none"
         dpr={initialDpr}
         linear
         flat
@@ -327,7 +304,8 @@ export default function VillageScene({ wishes, riverWishes }: { wishes: PublicWi
         <BosingakPlace center={BELL_PLACE.center} signRotationY={0.12} elevation={BELL_TERRACE.height} />
         <SkyLanterns wishes={wishes} />
         <RiverLanterns wishes={riverWishes} />
-        <CameraRig />
+        {/* 내 캐릭터 + 3인칭 카메라 (예전 고정 카메라 CameraRig 대신) */}
+        <PlayerController />
         <AdaptiveDpr statusRef={quality} />
         {debug && <PerfProbe target={overlay} quality={quality} />}
       </Canvas>

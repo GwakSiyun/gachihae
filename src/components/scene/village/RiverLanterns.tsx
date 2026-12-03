@@ -15,15 +15,11 @@ import { LANTERN_COLOR_INFO } from "@/lib/wishes/lanternColors";
 import type { PublicWish } from "@/lib/wishes/types";
 import { emitWishOpen, onWishHidden, onWishSent, onWishUpdated } from "@/lib/wishes/wishEvents";
 import {
-  RIVER_TOTAL,
   SPAWN_GROW_SECONDS,
   VILLAGE_RANGE,
-  WATER_Y,
   riverLanternPose,
-  riverPointAt,
   riverSeedFor,
   riverSeedFromSign,
-  visibleRange,
   type RiverLanternSeed,
   type RiverRange,
 } from "./riverLanternLayout";
@@ -36,14 +32,12 @@ interface RiverItem {
 }
 
 const colorOf = (id: string): Color => new Color(LANTERN_COLOR_INFO.find((c) => c.id === id)?.hex ?? "#ffb25e");
-/** 화면 끝 바로 바깥 여유 (m) — 등불이 화면 밖에서 다 큰 크기로 들어오게 (카메라 좌우 흔들림 0.15 포함) */
-const EDGE_MARGIN = 0.9;
 
 export default function RiverLanterns({ wishes }: { wishes: PublicWish[] }): React.ReactNode {
   const getState = useThree((s) => s.get);
-  // 지금 화면에 보이는 강 구간 — 화면 크기가 바뀌면 카메라로 다시 계산 (오른쪽 끝에서 나가면 바로 왼쪽 끝에서 들어오게)
+  // 흐르는 구간 — 마을 안 강 전체. (고정 카메라였을 땐 화면에 보이는 구간만 썼지만, 이제 캐릭터를 따라 카메라가
+  // 움직이므로 마을 안 전체에서 흐르고 마을 끝 눈 언덕 쪽에서 사라졌다 나타남)
   const range = useRef<RiverRange>(VILLAGE_RANGE);
-  const rangeKey = useRef<string>("");
   const [extra, setExtra] = useState<RiverItem[]>([]);
   const [hidden, setHidden] = useState<ReadonlySet<number>>(() => new Set(readHidden()));
   const [edited, setEdited] = useState<ReadonlyMap<number, PublicWish>>(() => new Map());
@@ -87,23 +81,7 @@ export default function RiverLanterns({ wishes }: { wishes: PublicWish[] }): Rea
   }, [items]);
 
   const dummy = useMemo(() => new Object3D(), []);
-  const probe = useMemo(() => new Vector3(), []);
-  useFrame(({ clock, camera, size }): void => {
-    // 화면 크기(·화각)가 바뀔 때만 다시 계산 — 카메라는 매 프레임 살짝 흔들려서, 위치로 판단하면 구간이 계속 바뀌어
-    // 등불이 앞뒤로 튀고 멈칫거렸다
-    const fov = "fov" in camera ? camera.fov : 0;
-    const key = `${size.width}x${size.height}:${fov.toFixed(1)}`;
-    if (key !== rangeKey.current) {
-      rangeKey.current = key;
-      camera.updateMatrixWorld();
-      const samples: { s: number; visible: boolean }[] = [];
-      for (let s = 0; s <= RIVER_TOTAL; s += 0.25) {
-        const p = riverPointAt(s);
-        probe.set(p.x, WATER_Y, p.z).project(camera);
-        samples.push({ s, visible: Math.abs(probe.x) <= 1 && Math.abs(probe.y) <= 1 && probe.z < 1 });
-      }
-      range.current = visibleRange(samples, EDGE_MARGIN);
-    }
+  useFrame(({ clock }): void => {
     const t = clock.elapsedTime;
     items.forEach((item, i) => {
       const p = riverLanternPose(item.seed, t, range.current);

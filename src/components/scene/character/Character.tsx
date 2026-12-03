@@ -114,6 +114,8 @@ interface CharacterProps {
   color: HanbokColor;
   /** 0 서 있음 ~ 1 걷기 */
   speed?: number;
+  /** 매 프레임 바뀌는 걷기 빠르기 (내 캐릭터 — 다시 그리지 않고 ref 로) — 있으면 speed 대신 씀 */
+  speedRef?: RefObject<number>;
   position?: readonly [number, number, number];
   rotationY?: number;
   /** 여러 캐릭터가 같은 박자로 걷지 않게 */
@@ -344,6 +346,7 @@ export default function Character({
   gender,
   color,
   speed = 0,
+  speedRef,
   position = [0, 0, 0],
   rotationY = 0,
   timeOffset = 0,
@@ -364,7 +367,7 @@ export default function Character({
     const time = clock.elapsedTime + timeOffset;
     eatBlend.current += ((eating ? 1 : 0) - eatBlend.current) * Math.min(1, delta * 7);
     const b = eatBlend.current;
-    const pose = walkPose(time, speed);
+    const pose = walkPose(time, speedRef ? speedRef.current : speed);
     if (body.current) body.current.position.y = pose.bob;
     if (gender === "female") {
       // 치마 안 다리를 돌리면 신발이 뜨거나 땅에 박혀서, 신발을 앞뒤로만 밀어 걸음처럼 보이게
