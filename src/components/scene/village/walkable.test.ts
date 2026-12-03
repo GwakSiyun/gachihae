@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { placeTrees } from "./decorLayout";
-import { BELL_PLACE, BELL_TERRACE, SKY_DECK, deckEntranceAngle, deckPath } from "./places";
-import { bridge, segmentEnds } from "./riverLayout";
-import { WALK, moveCharacter, spawnPosition, walkHeight, type WalkPosition } from "./walkable";
+import { BELL_PLACE, BELL_TERRACE, SKY_DECK, STEP, deckEntranceAngle, deckPath, deckStairsLength } from "./places";
+import { bridge, deckStoneBridge, segmentEnds } from "./riverLayout";
+import { WALK, moveCharacter, spawnPosition, stairStepHeight, walkHeight, type WalkPosition } from "./walkable";
 
 /** from 에서 목표 점까지 똑바로 걸어 보기 (작은 걸음으로) */
 function walkTo(from: WalkPosition, tx: number, tz: number, maxSteps = 4000): WalkPosition {
@@ -21,10 +21,10 @@ function walkTo(from: WalkPosition, tx: number, tz: number, maxSteps = 4000): Wa
 const near = (p: WalkPosition, x: number, z: number, tol = 0.15): boolean => Math.hypot(p.x - x, p.z - z) < tol;
 
 describe("높이 지도", () => {
-  it("돌 광장에서 시작, 발 높이 0", () => {
+  it("돌 광장에서 시작, 발은 돌판 윗면 위 (묻히지 않게)", () => {
     const s = spawnPosition();
-    expect(s.y).toBe(0);
-    expect(walkHeight(s.x, s.z)).toBe(0);
+    expect(s.y).toBeCloseTo(0.125, 6);
+    expect(walkHeight(s.x, s.z)).toBeCloseTo(0.125, 6);
   });
 
   it("강물 위는 못 서고, 아치 다리 가운데는 볼록하게 높음", () => {
@@ -104,5 +104,77 @@ describe("걷기", () => {
     const end = moveCharacter(start, -10, 0);
     expect(end.y).toBe(0);
     expect(end.x).toBeGreaterThan(bx + BELL_TERRACE.halfWidth);
+  });
+});
+
+describe("다리 위 걸을 수 있는 폭", () => {
+  it("돌다리는 몸이 돌턱 안쪽에 다 들어가는 폭만", () => {
+    const b = deckStoneBridge();
+    const across = (d: number): [number, number] => [b.center[0] + Math.cos(b.rotationY) * d, b.center[1] - Math.sin(b.rotationY) * d];
+    expect(walkHeight(...across(0))).not.toBeNull();
+    expect(walkHeight(...across(0.7))).toBeNull(); // 가운데에서 0.7 = 몸이 돌턱에 걸침
+  });
+
+  it("비스듬한 돌다리 가장자리를 따라 걸어도 버벅이지 않고 앞으로 나아감", () => {
+    const b = deckStoneBridge();
+    const [a, c] = segmentEnds(b);
+    // 다리 방향으로 걷되 살짝 가장자리 쪽(옆)으로 밀면서
+    const dirX = (c[0] - a[0]) / b.length;
+    const dirZ = (c[1] - a[1]) / b.length;
+    const sideX = Math.cos(b.rotationY);
+    const sideZ = -Math.sin(b.rotationY);
+    let pos = { x: b.center[0] - dirX * 1.2, z: b.center[1] - dirZ * 1.2, y: walkHeight(b.center[0] - dirX * 1.2, b.center[1] - dirZ * 1.2) ?? 0 };
+    let prevAlong = -Infinity;
+    for (let i = 0; i < 20; i += 1) {
+      pos = moveCharacter(pos, (dirX + sideX * 0.6) * 0.1, (dirZ + sideZ * 0.6) * 0.1);
+      const along = (pos.x - b.center[0]) * dirX + (pos.z - b.center[1]) * dirZ;
+      expect(along).toBeGreaterThan(prevAlong - 1e-9); // 뒤로 밀리거나 제자리 지그재그 없이
+      prevAlong = along;
+    }
+    expect(prevAlong).toBeGreaterThan(0);
+  });
+});
+
+describe("계단", () => {
+  it("디딤돌마다 실제 높이 (발이 디딤돌에 묻히지 않게)", () => {
+    // 축대 2.4 = 8칸 — 맨 윗단 바로 바깥 칸은 2.4, 맨 아랫단은 0.3
+    expect(stairStepHeight(2.4, 0.1)).toBeCloseTo(2.4, 6);
+    expect(stairStepHeight(2.4, STEP.depth * 7 + 0.1)).toBeCloseTo(0.3, 6);
+    expect(stairStepHeight(1.2, STEP.depth + 0.1)).toBeCloseTo(0.9, 6);
+  });
+
+  it("보신각 계단 가운데는 디딤돌 높이, 옆 난간 자리는 막힘", () => {
+    const [bx, bz] = BELL_PLACE.center;
+    const z = bz + BELL_TERRACE.front + STEP.depth * 3 + 0.2;
+    expect(walkHeight(bx, z)).toBeCloseTo(stairStepHeight(BELL_TERRACE.height, STEP.depth * 3 + 0.2), 6);
+    expect(walkHeight(bx + BELL_TERRACE.stairsWidth / 2 + 0.1, z)).toBeNull();
+  });
+
+  it("소원등 광장 계단 양옆으로 빠져나갈 수 없음", () => {
+    const a = deckEntranceAngle();
+    const along = SKY_DECK.radius - 0.1 + deckStairsLength() * 0.6;
+    const side = SKY_DECK.stairsWidth / 2 + 0.1;
+    for (const sign of [-1, 1]) {
+      const x = SKY_DECK.center[0] + Math.cos(a) * along - Math.sin(a) * side * sign;
+      const z = SKY_DECK.center[1] + Math.sin(a) * along + Math.cos(a) * side * sign;
+      expect(walkHeight(x, z)).toBeNull();
+    }
+  });
+});
+
+describe("다리 옆 틈", () => {
+  it("돌다리 끝 옆(돌턱 바깥 땅)에는 못 서서 끼지 않음", () => {
+    const b = deckStoneBridge();
+    const [, end] = segmentEnds(b);
+    const sideX = Math.cos(b.rotationY);
+    const sideZ = -Math.sin(b.rotationY);
+    for (const sign of [-1, 1]) {
+      expect(walkHeight(end[0] + sideX * 1.1 * sign, end[1] + sideZ * 1.1 * sign)).toBeNull();
+    }
+  });
+
+  it("아치 다리 난간 옆도 막힘", () => {
+    const b = bridge();
+    expect(walkHeight(b.center[0] + 1.3, b.center[1] + b.length / 2 - 0.2)).toBeNull();
   });
 });

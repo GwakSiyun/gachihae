@@ -1,0 +1,144 @@
+"use client";
+
+// 내 캐릭터 + 3인칭 카메라 — 마을 장면(Canvas) 안.
+// 이동: PC WASD·방향키 / 폰 조이스틱(joystickInput). 카메라가 보는 쪽이 앞. 걸을 수 있는 곳 계산(walkable)으로 높이·막힘·미끄러짐.
+// 시점: 화면을 끌면 캐릭터 둘레로 돌고(좌우), 위아래로 끌면 하늘도 올려다봄. 짧게 누르기는 등불 고르기(등불 코드가 처리).
+// 매 프레임 바뀌는 값(위치·각도·빠르기)은 ref 로만 — 다시 그리기 없음.
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useRef } from "react";
+import { Vector3, type Group } from "three";
+import { joystickInput } from "@/lib/player/joystickInput";
+import Character from "../character/Character";
+import { HANBOK_COLORS } from "../character/characterLook";
+import { cameraFovFor } from "../village/camera";
+import { moveCharacter, spawnPosition, type WalkPosition } from "../village/walkable";
+import { FOLLOW, TURN_SPEED, WALK_SPEED, clampPitch, keyboardVector, moveVector, orbitPosition, turnToward } from "./followCamera";
+
+/** 캐릭터 크기 배율 */
+const PLAYER_SCALE = 1.35;
+
+/** 글 쓰는 칸에 입력 중이면 WASD 가 캐릭터를 움직이지 않게 */
+function isTyping(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
+}
+
+export default function PlayerController(): React.ReactNode {
+  const gl = useThree((s) => s.gl);
+  const body = useRef<Group>(null);
+  const pos = useRef<WalkPosition>(spawnPosition());
+  const facing = useRef<number>(Math.PI); // 처음엔 북쪽(보신각)을 봄
+  const yaw = useRef<number>(FOLLOW.startYaw);
+  const pitch = useRef<number>(FOLLOW.startPitch);
+  const speed = useRef<number>(0);
+  const keys = useRef<Set<string>>(new Set());
+  const look = useRef<Vector3>(new Vector3());
+  const placed = useRef<boolean>(false);
+  /** 화면에 보이는 발 높이 — 계단 한 칸(0.3m)씩 툭툭 튀지 않게 실제 높이를 부드럽게 따라감 */
+  const shownY = useRef<number>(spawnPosition().y);
+
+  // 키보드
+  useEffect((): (() => void) => {
+    const down = (e: KeyboardEvent): void => {
+      if (isTyping(e.target)) return;
+      keys.current.add(e.code);
+    };
+    const up = (e: KeyboardEvent): void => {
+      keys.current.delete(e.code);
+    };
+    const clear = (): void => keys.current.clear();
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    return (): void => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+    };
+  }, []);
+
+  // 화면 끌어서 시점 돌리기 (한 손가락·마우스)
+  const dragging = useRef<{ id: number; x: number; y: number } | null>(null);
+  useEffect((): (() => void) => {
+    const el = gl.domElement;
+    const onDown = (e: PointerEvent): void => {
+      dragging.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    const onMove = (e: PointerEvent): void => {
+      const last = dragging.current;
+      if (!last || last.id !== e.pointerId) return;
+      yaw.current -= (e.clientX - last.x) * FOLLOW.yawPerPx;
+      pitch.current = clampPitch(pitch.current + (e.clientY - last.y) * FOLLOW.pitchPerPx);
+      dragging.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    const onUp = (e: PointerEvent): void => {
+      if (dragging.current?.id === e.pointerId) dragging.current = null;
+    };
+    el.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+    return (): void => {
+      el.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+    };
+  }, [gl]);
+
+  useFrame(({ camera, size }, rawDelta): void => {
+    const dt = Math.min(0.05, rawDelta); // 탭을 오래 비웠다 돌아와도 한 번에 멀리 가지 않게
+    // 화각은 화면 비율에 맞춤 (세로 폰에서도 옆이 잘리지 않게)
+    if ("fov" in camera) {
+      const fov = cameraFovFor(size.width / Math.max(1, size.height));
+      if (Math.abs(camera.fov - fov) > 0.01) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
+    }
+
+    const kb = keyboardVector(keys.current);
+    const input = Math.hypot(kb.x, kb.y) > 0 ? kb : joystickInput;
+    const mv = moveVector(input.x, input.y, yaw.current);
+    const before = pos.current;
+    if (mv.amount > 0) {
+      const step = WALK_SPEED * mv.amount * dt;
+      pos.current = moveCharacter(before, mv.dx * step, mv.dz * step);
+      facing.current = turnToward(facing.current, Math.atan2(mv.dx, mv.dz), TURN_SPEED * dt);
+    }
+    const moved = Math.hypot(pos.current.x - before.x, pos.current.z - before.z) / Math.max(1e-4, WALK_SPEED * dt);
+    speed.current += (Math.min(1, moved) - speed.current) * Math.min(1, dt * 12);
+
+    const p = pos.current;
+    shownY.current += (p.y - shownY.current) * Math.min(1, dt * 14);
+    if (body.current) {
+      body.current.position.set(p.x, shownY.current, p.z);
+      body.current.rotation.y = facing.current;
+    }
+
+    // 카메라: 캐릭터 둘레 궤도 위치로 부드럽게 따라감
+    const target: [number, number, number] = [p.x, shownY.current + FOLLOW.lookHeight, p.z];
+    const [cx, cy, cz] = orbitPosition(target, yaw.current, pitch.current, FOLLOW.distance, shownY.current);
+    if (!placed.current) {
+      camera.position.set(cx, cy, cz);
+      placed.current = true;
+    } else {
+      const k = 1 - Math.exp(-10 * dt);
+      camera.position.set(
+        camera.position.x + (cx - camera.position.x) * k,
+        camera.position.y + (cy - camera.position.y) * k,
+        camera.position.z + (cz - camera.position.z) * k,
+      );
+    }
+    look.current.set(target[0], target[1], target[2]);
+    camera.lookAt(look.current);
+  });
+
+  return (
+    <group ref={body}>
+      {/* 마을(보신각·석등)에 비해 작아 보여서 1.35배 (키 약 1.55m) */}
+      <group scale={PLAYER_SCALE}>
+        <Character gender="male" color={HANBOK_COLORS[0]} speedRef={speed} />
+      </group>
+    </group>
+  );
+}

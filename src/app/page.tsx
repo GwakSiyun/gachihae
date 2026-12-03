@@ -1,4 +1,5 @@
 import FeedbackButton from "@/components/FeedbackButton";
+import Joystick from "@/components/player/Joystick";
 import SceneLoader from "@/components/scene/SceneLoader";
 import MyWishes from "@/components/wish/MyWishes";
 import WishCard from "@/components/wish/WishCard";
@@ -38,6 +39,9 @@ export default async function Home(): Promise<React.ReactNode> {
 
       {/* 오른쪽 위 [의견 보내기] */}
       <FeedbackButton />
+
+      {/* 폰 조이스틱 (왼쪽 아래, 터치 화면에서만) */}
+      <Joystick />
 
       <WishComposer />
       <WishCard />

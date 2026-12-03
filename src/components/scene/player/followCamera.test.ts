@@ -1,0 +1,53 @@
+import { describe, expect, it } from "vitest";
+import { FOLLOW, clampPitch, keyboardVector, moveVector, orbitPosition, turnToward } from "./followCamera";
+
+describe("3인칭 카메라 위치", () => {
+  it("처음엔 캐릭터 뒤(+z) 위쪽", () => {
+    const [x, y, z] = orbitPosition([0, 1, 0], 0, FOLLOW.startPitch, FOLLOW.distance, 0);
+    expect(x).toBeCloseTo(0, 6);
+    expect(y).toBeGreaterThan(1);
+    expect(z).toBeGreaterThan(0);
+  });
+
+  it("올려다보는 각도여도 땅 밑으로 안 내려감", () => {
+    const [, y] = orbitPosition([0, 1, 0], 0, FOLLOW.minPitch, FOLLOW.distance, 0);
+    expect(y).toBeGreaterThanOrEqual(FOLLOW.minHeightAboveGround);
+  });
+
+  it("위아래 각도는 범위 안으로", () => {
+    expect(clampPitch(9)).toBe(FOLLOW.maxPitch);
+    expect(clampPitch(-9)).toBe(FOLLOW.minPitch);
+  });
+});
+
+describe("이동 방향 (카메라가 보는 쪽이 앞)", () => {
+  it("처음 카메라(yaw 0)에서 앞 = 북쪽(-z), 오른쪽 = +x", () => {
+    const f = moveVector(0, 1, 0);
+    expect(f.dz).toBeCloseTo(-1, 6);
+    const r = moveVector(1, 0, 0);
+    expect(r.dx).toBeCloseTo(1, 6);
+  });
+
+  it("카메라를 오른쪽으로 90도 돌리면 앞도 같이 돔", () => {
+    const f = moveVector(0, 1, Math.PI / 2);
+    expect(f.dx).toBeCloseTo(-1, 6);
+    expect(f.dz).toBeCloseTo(0, 6);
+  });
+
+  it("대각선이 더 빠르지 않음, 입력 없으면 0", () => {
+    const d = moveVector(1, 1, 0);
+    expect(Math.hypot(d.dx, d.dz)).toBeCloseTo(1, 6);
+    expect(moveVector(0, 0, 0).amount).toBe(0);
+  });
+
+  it("몸은 짧은 쪽으로 조금씩 돔", () => {
+    expect(turnToward(0, 0.05, 0.1)).toBeCloseTo(0.05, 6);
+    expect(turnToward(3, -3, 0.1)).toBeGreaterThan(3); // π 를 넘어 짧은 쪽
+  });
+
+  it("WASD·방향키", () => {
+    expect(keyboardVector(new Set(["KeyW", "KeyD"]))).toEqual({ x: 1, y: 1 });
+    expect(keyboardVector(new Set(["ArrowDown"]))).toEqual({ x: 0, y: -1 });
+    expect(keyboardVector(new Set(["KeyA", "KeyD"]))).toEqual({ x: 0, y: 0 });
+  });
+});
