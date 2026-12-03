@@ -1,7 +1,7 @@
 "use client";
 
 // 새벽 눈 마을 — v1 메인 장면 (카메라 고정, v2 부터 캐릭터를 따라가는 3인칭)
-// 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 소원등 광장(SkyDeck) + 보신각(BosingakPlace) + 강·다리 + 눈 소나무·길가 석등(바닥 불빛) + 하늘 소원 등불(SkyLanterns — 서버 목록 + 방금 날린 내 등불)
+// 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 소원등 광장(SkyDeck) + 보신각(BosingakPlace) + 강·다리 + 눈 소나무·길가 석등(바닥 불빛) + 하늘 소원 등불(SkyLanterns — 서버 목록 + 방금 날린 내 등불) + 강 소원등(RiverLanterns)·강가 팻말
 // 장소(보신각·소원등 광장 등)는 다음 PR들에서 하나씩 올린다
 // 성능 원칙: 그림자 없음 · 텍스처·이미지 파일 없음(빛 번짐도 셰이더 계산) · 조명 2개 · 픽셀 비율 최대 1.5, 느리면 1로 자동
 // 에셋은 전부 코드로 만든 기본 도형 — 외부 3D 파일·라이선스 대상 없음
@@ -22,6 +22,9 @@ import BosingakPlace from "./village/BosingakPlace";
 import SkyDeck from "./village/SkyDeck";
 import ArchBridge from "./village/ArchBridge";
 import PathLanterns from "./village/PathLanterns";
+import RiverLanterns from "./village/RiverLanterns";
+import { RIVER_SIGN } from "./village/riverLanternLayout";
+import Signpost from "./village/Signpost";
 import SkyLanterns from "./village/SkyLanterns";
 import SnowPines from "./village/SnowPines";
 import type { PublicWish } from "@/lib/wishes/types";
@@ -269,7 +272,7 @@ function readDebugFlag(): boolean {
   return new URLSearchParams(window.location.search).has("debug");
 }
 
-export default function VillageScene({ wishes }: { wishes: PublicWish[] }): React.ReactNode {
+export default function VillageScene({ wishes, riverWishes }: { wishes: PublicWish[]; riverWishes: PublicWish[] }): React.ReactNode {
   // ssr:false 로만 불리므로 window 접근 안전. ?debug 가 있을 때만 성능 수치 표시
   const [debug] = useState<boolean>(readDebugFlag);
   const [initialDpr] = useState<number>(() => startDpr(window.devicePixelRatio));
@@ -300,6 +303,13 @@ export default function VillageScene({ wishes }: { wishes: PublicWish[] }): Reac
         <SnowPines />
         <PathLanterns />
         <River />
+        {/* 강가 "소원등 띄우기" 팻말 (아치 다리 왼쪽, 광장 쪽 강가) */}
+        <Signpost
+          title="소원등 띄우기"
+          sub="강에 띄워 보세요"
+          position={[RIVER_SIGN.position[0], 0, RIVER_SIGN.position[1]]}
+          rotationY={RIVER_SIGN.rotationY}
+        />
         <ArchBridge />
         <BellPath />
         {/* 보신각: 높은 돌 축대 + 앞 계단, 축대 위에 보신각·석등·팻말 (팻말은 카메라를 보게 아주 살짝 오른쪽으로) */}
@@ -316,6 +326,7 @@ export default function VillageScene({ wishes }: { wishes: PublicWish[] }): Reac
         </group>
         <BosingakPlace center={BELL_PLACE.center} signRotationY={0.12} elevation={BELL_TERRACE.height} />
         <SkyLanterns wishes={wishes} />
+        <RiverLanterns wishes={riverWishes} />
         <CameraRig />
         <AdaptiveDpr statusRef={quality} />
         {debug && <PerfProbe target={overlay} quality={quality} />}
