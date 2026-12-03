@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PLAZA, groundHeight } from "./ground";
-import { BELL_PLACE, BELL_TERRACE, DECK_SIGN, RESERVED_SPOTS, SKY_DECK, STEP, bellDeckPath, bellTerraceStairsBottom, deckPath, deckStairsLength, stepsFor, bellPath, deckEntranceAngle, deckEntranceLanterns, deckFencePosts, deckFenceRails, pathBetween } from "./places";
+import { BELL_PLACE, BELL_TERRACE, DECK_SIGN, PATH_UNDER_STAIRS, RESERVED_SPOTS, SKY_DECK, STEP, bellDeckPath, bellTerraceStairsBottom, deckPath, deckStairsLength, stepsFor, bellPath, deckEntranceAngle, deckEntranceLanterns, deckFencePosts, deckFenceRails, pathBetween } from "./places";
 
 describe("소원등 광장 배치", () => {
   it("평평한 마을 안, 가운데 광장과 겹치지 않음", () => {
@@ -133,10 +133,11 @@ describe("축대·계단", () => {
     expect(PLAZA.center[1] - PLAZA.radius - stairsBottomZ).toBeGreaterThan(4);
   });
 
-  it("소원등 광장 계단은 광장 쪽으로 나오고, 돌길은 계단 아래까지만", () => {
+  it("소원등 광장 계단은 광장 쪽으로 나오고, 돌길은 계단 첫 칸 밑으로 조금(PATH_UNDER_STAIRS)만 들어감", () => {
     const path = deckPath();
     const d = Math.hypot(SKY_DECK.center[0] - PLAZA.center[0], SKY_DECK.center[1] - PLAZA.center[1]);
-    expect(path.length).toBeCloseTo(d - PLAZA.radius - SKY_DECK.radius - deckStairsLength());
+    expect(path.length).toBeCloseTo(d - PLAZA.radius - SKY_DECK.radius - deckStairsLength() + PATH_UNDER_STAIRS);
+    expect(PATH_UNDER_STAIRS).toBeLessThan(STEP.depth); // 첫 칸 밑에만 (두 번째 칸까지 안 들어감)
     expect(path.length).toBeGreaterThan(1);
   });
 
@@ -189,8 +190,11 @@ describe("보신각 ↔ 소원등 광장 돌길", () => {
     const { distanceToRiver, RIVER_WIDTH, segmentEnds } = await import("./riverLayout");
     const p = bellDeckPath();
     const [a, b] = segmentEnds(p);
-    expect(a[1]).toBeCloseTo(BELL_PLACE.center[1] + bellTerraceStairsBottom(), 6);
-    expect(Math.hypot(b[0] - SKY_DECK.center[0], b[1] - SKY_DECK.center[1])).toBeCloseTo(SKY_DECK.radius + deckStairsLength(), 6);
+    expect(a[1]).toBeCloseTo(BELL_PLACE.center[1] + bellTerraceStairsBottom() - PATH_UNDER_STAIRS, 6);
+    expect(Math.hypot(b[0] - SKY_DECK.center[0], b[1] - SKY_DECK.center[1])).toBeCloseTo(
+      SKY_DECK.radius + deckStairsLength() - PATH_UNDER_STAIRS,
+      6,
+    );
     for (let i = 0; i <= 20; i += 1) {
       const t = i / 20;
       expect(distanceToRiver(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)).toBeGreaterThan(RIVER_WIDTH / 2 + 0.5);
