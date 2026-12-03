@@ -12,7 +12,8 @@ import { joystickInput } from "@/lib/player/joystickInput";
 import { playerState } from "@/lib/player/playerState";
 import { emitZone, zoneAt, type ZoneId } from "@/lib/player/zones";
 import Character from "../character/Character";
-import { HANBOK_COLORS } from "../character/characterLook";
+import { hanbokColorById } from "../character/characterLook";
+import { useProfile } from "@/lib/player/profile";
 import { cameraFovFor } from "../village/camera";
 import { moveCharacter, spawnPosition, type WalkPosition } from "../village/walkable";
 import {
@@ -39,6 +40,7 @@ function isTyping(target: EventTarget | null): boolean {
 
 export default function PlayerController(): React.ReactNode {
   const gl = useThree((s) => s.gl);
+  const { profile } = useProfile();
   const body = useRef<Group>(null);
   const pos = useRef<WalkPosition>(spawnPosition());
   const facing = useRef<number>(Math.PI); // 처음엔 북쪽(보신각)을 봄
@@ -187,7 +189,8 @@ export default function PlayerController(): React.ReactNode {
     <group ref={body}>
       {/* 마을(보신각·석등)에 비해 작아 보여서 1.35배 (키 약 1.55m) */}
       <group scale={PLAYER_SCALE}>
-        <Character gender="male" color={HANBOK_COLORS[0]} speedRef={speed} />
+        {/* 온보딩에서 고른 성별 · 처음 랜덤으로 정해진 한복 색 (정하기 전엔 남자·첫 색) */}
+        <Character gender={profile?.gender ?? "male"} color={hanbokColorById(profile?.colorId ?? "")} speedRef={speed} />
       </group>
     </group>
   );
