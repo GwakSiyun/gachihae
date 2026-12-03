@@ -79,3 +79,19 @@ export function onWishUpdated(handler: (wish: PublicWish) => void): () => void {
   window.addEventListener(WISH_UPDATED_EVENT, listener);
   return (): void => window.removeEventListener(WISH_UPDATED_EVENT, listener);
 }
+
+// 근접 버튼 → 작성 창 열기 (어디서 쓰는지: sky = 하늘로 날리기 · river = 강에 띄우기)
+const COMPOSER_OPEN_EVENT = "gachihae:composer-open";
+
+export function emitComposerOpen(place: "sky" | "river"): void {
+  window.dispatchEvent(new CustomEvent<"sky" | "river">(COMPOSER_OPEN_EVENT, { detail: place }));
+}
+
+export function onComposerOpen(handler: (place: "sky" | "river") => void): () => void {
+  const listener = (e: Event): void => {
+    const detail: unknown = (e as CustomEvent<unknown>).detail;
+    if (detail === "sky" || detail === "river") handler(detail);
+  };
+  window.addEventListener(COMPOSER_OPEN_EVENT, listener);
+  return (): void => window.removeEventListener(COMPOSER_OPEN_EVENT, listener);
+}

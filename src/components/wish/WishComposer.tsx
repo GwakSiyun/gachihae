@@ -1,6 +1,6 @@
 "use client";
 
-// 소원 쓰기 — 화면 아래 [소원 쓰기] 버튼 → 화면 가운데 작성 창(모달) → [하늘로 날리기] 또는 [강에 띄우기]
+// 소원 쓰기 — 소원등 광장·강가 팻말 근처의 근접 버튼(ProximityActions) → 화면 가운데 작성 창(모달) → [하늘로 날리기] 또는 [강에 띄우기]
 // 저장은 Server Action(sendWishAction)이 한다. 브라우저는 DB 에 직접 닿지 않음.
 // 이 창의 글자 수 안내는 편의용이고, 길이·금지어·개인정보·도배 검사는 서버가 다시 해서 최종 결정한다.
 // (금지어 목록은 브라우저로 보내지 않으려고 여기서 검사하지 않음)
@@ -11,34 +11,38 @@ import { useFormStatus } from "react-dom";
 import { sendWishAction, type SendWishState } from "@/app/wishActions";
 import { LANTERN_COLOR_INFO, countChars } from "@/lib/wishes/lanternColors";
 import { rememberMine } from "@/lib/wishes/myWishes";
-import { emitWishSent } from "@/lib/wishes/wishEvents";
+import { emitWishSent, onComposerOpen } from "@/lib/wishes/wishEvents";
 import { CloseX } from "./WishCard";
 import { MAX_WISH_LENGTH, type LanternColor } from "@/lib/wishes/rules";
 
 const INITIAL: SendWishState = { status: "idle" };
 
+type WishPlace = "sky" | "river";
+
 /**
- * [날리기](하늘, 주황) · [띄우기](강, 물빛) — 누른 버튼의 place 값이 폼과 함께 서버로 간다.
- * 어느 쪽을 눌렀는지는 서버가 다시 검사한다 (sky·river 만 허용).
+ * 근접 버튼으로 들어온 곳에 맞는 버튼 하나 — [하늘로 날리기](주황) · [강에 띄우기](물빛).
+ * place 값이 폼과 함께 서버로 가고, 서버가 다시 검사한다 (sky·river 만 허용).
  */
-function SubmitButtons({ disabled }: { disabled: boolean }): React.ReactNode {
-  const { pending, data } = useFormStatus();
-  const sending = pending ? (data?.get("place") === "river" ? "river" : "sky") : null;
-  const base = "rounded-2xl py-3.5 text-base font-bold shadow-lg transition active:scale-[0.98] disabled:opacity-50";
+function SubmitButton({ place, disabled }: { place: WishPlace; disabled: boolean }): React.ReactNode {
+  const { pending } = useFormStatus();
+  const river = place === "river";
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <button type="submit" name="place" value="sky" disabled={disabled || pending} className={`${base} bg-[#ff9d4d] text-[#2a1606]`}>
-        {sending === "sky" ? "날리는 중…" : "하늘로 날리기"}
-      </button>
-      <button type="submit" name="place" value="river" disabled={disabled || pending} className={`${base} bg-[#7cc7e8] text-[#06222e]`}>
-        {sending === "river" ? "띄우는 중…" : "강에 띄우기"}
-      </button>
-    </div>
+    <button
+      type="submit"
+      name="place"
+      value={place}
+      disabled={disabled || pending}
+      className={`w-full rounded-2xl py-3.5 text-base font-bold shadow-lg transition active:scale-[0.98] disabled:opacity-50 ${
+        river ? "bg-[#7cc7e8] text-[#06222e]" : "bg-[#ff9d4d] text-[#2a1606]"
+      }`}
+    >
+      {pending ? (river ? "띄우는 중…" : "날리는 중…") : river ? "강에 띄우기" : "하늘로 날리기"}
+    </button>
   );
 }
 
 /** 작성 폼 — 닫았다 다시 열면 key 가 바뀌어 처음 상태로 */
-function WishForm({ onClose }: { onClose: () => void }): React.ReactNode {
+function WishForm({ place, onClose }: { place: WishPlace; onClose: () => void }): React.ReactNode {
   const [state, formAction] = useActionState(sendWishAction, INITIAL);
   const [message, setMessage] = useState<string>("");
   const [color, setColor] = useState<LanternColor>("orange");
@@ -172,7 +176,7 @@ function WishForm({ onClose }: { onClose: () => void }): React.ReactNode {
         </p>
       ) : null}
 
-      <SubmitButtons disabled={length === 0 || tooLong} />
+      <SubmitButton place={place} disabled={length === 0 || tooLong} />
       <p className="text-center text-[11px] text-sub">로그인 없이 익명으로 올라가요. 전화번호·이메일 같은 개인정보는 적지 마세요.</p>
     </form>
   );
@@ -180,8 +184,19 @@ function WishForm({ onClose }: { onClose: () => void }): React.ReactNode {
 
 export default function WishComposer(): React.ReactNode {
   const [open, setOpen] = useState<boolean>(false);
+  const [place, setPlace] = useState<WishPlace>("sky");
   const [formKey, setFormKey] = useState<number>(0);
   const titleId = useId();
+
+  // 근접 버튼([소원 날리기]·[소원 띄우기])이 연다 — 예전 아래 가운데 [소원 쓰기] 버튼은 없앰
+  useEffect(
+    (): (() => void) =>
+      onComposerOpen((next): void => {
+        setPlace(next);
+        setOpen(true);
+      }),
+    [],
+  );
 
   const close = useCallback((): void => {
     setOpen(false);
@@ -190,17 +205,7 @@ export default function WishComposer(): React.ReactNode {
 
   return (
     <>
-      {!open ? (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center pb-[max(env(safe-area-inset-bottom),1.25rem)]">
-          <button
-            type="button"
-            onClick={(): void => setOpen(true)}
-            className="pointer-events-auto rounded-full bg-[#ff9d4d] px-7 py-3.5 text-base font-bold text-[#2a1606] shadow-[0_6px_24px_rgba(255,157,77,0.45)] transition active:scale-95"
-          >
-            소원 쓰기
-          </button>
-        </div>
-      ) : (
+      {!open ? null : (
         <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/45 px-4" onClick={close}>
           <div
             role="dialog"
@@ -211,9 +216,9 @@ export default function WishComposer(): React.ReactNode {
           >
             <CloseX onClick={close} />
             <h2 id={titleId} className="mb-3 pr-8 text-lg font-bold">
-              소원 등불 날리기
+              {place === "river" ? "소원 등불 띄우기" : "소원 등불 날리기"}
             </h2>
-            <WishForm key={formKey} onClose={close} />
+            <WishForm key={formKey} place={place} onClose={close} />
           </div>
         </div>
       )}
