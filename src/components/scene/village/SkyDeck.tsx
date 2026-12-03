@@ -1,15 +1,22 @@
-"use client";
+'use client';
 
 // 소원등 날리기 광장 — 돌 축대 위 둥근 광장(눈) + 나무 울타리(기둥·눈 모자·가로대 2줄, 입구는 비움) + 광장 쪽 계단 + 돌 광장에서 오는 돌길(강 위 낮은 돌다리) + 계단 양옆 석등 2개 + 팻말
 // 외부 3D 파일 없음. 울타리 기둥·눈 모자는 인스턴싱
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { Object3D, type InstancedMesh } from "three";
-import { DECK_SIGN, SKY_DECK, deckEntranceAngle, deckEntranceLanterns, deckFencePosts, deckFenceRails } from "./places";
-import { deckPathAroundStream, deckStoneBridge } from "./riverLayout";
-import { Stairs } from "./Terrace";
-import Signpost from "./Signpost";
-import StoneLantern from "./StoneLantern";
-import { PALETTE } from "./palette";
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import { Object3D, type InstancedMesh } from 'three';
+import {
+  DECK_SIGN,
+  SKY_DECK,
+  deckEntranceAngle,
+  deckEntranceLanterns,
+  deckFencePosts,
+  deckFenceRails,
+} from './places';
+import { deckPathAroundStream, deckStoneBridge } from './riverLayout';
+import { Stairs } from './Terrace';
+import Signpost from './Signpost';
+import StoneLantern from './StoneLantern';
+import { PALETTE } from './palette';
 
 const STONE = PALETTE.stone;
 const STONE_EDGE = PALETTE.stoneDark;
@@ -25,7 +32,9 @@ const POST_H = 0.7;
 /** 가로대 2줄 높이 (광장 윗면 기준) — 보신각 난간처럼 위·아래 */
 const RAIL_HEIGHTS = [0.25, 0.55] as const;
 
-function useInstances(spots: readonly (readonly [number, number, number])[]): React.RefObject<InstancedMesh | null> {
+function useInstances(
+  spots: readonly (readonly [number, number, number])[],
+): React.RefObject<InstancedMesh | null> {
   const ref = useRef<InstancedMesh>(null);
   useLayoutEffect((): void => {
     const mesh = ref.current;
@@ -53,19 +62,37 @@ export default function SkyDeck(): React.ReactNode {
     const dx = Math.cos(a);
     const dz = Math.sin(a);
     return {
-      position: [cx + dx * (SKY_DECK.radius - 0.1), 0, cz + dz * (SKY_DECK.radius - 0.1)] as [number, number, number],
+      position: [
+        cx + dx * (SKY_DECK.radius - 0.1),
+        0,
+        cz + dz * (SKY_DECK.radius - 0.1),
+      ] as [number, number, number],
       rotationY: Math.atan2(dx, dz),
     };
   }, [cx, cz]);
   const posts = useMemo(
-    () => deckFencePosts(FENCE_COUNT, FENCE_GAP).map(([x, z]): [number, number, number] => [x, top + POST_H / 2, z]),
+    () =>
+      deckFencePosts(FENCE_COUNT, FENCE_GAP).map(
+        ([x, z]): [number, number, number] => [x, top + POST_H / 2, z],
+      ),
     [top],
   );
-  const caps = useMemo(() => posts.map(([x, y, z]): [number, number, number] => [x, y + POST_H / 2 + 0.04, z]), [posts]);
+  const caps = useMemo(
+    () =>
+      posts.map(([x, y, z]): [number, number, number] => [
+        x,
+        y + POST_H / 2 + 0.04,
+        z,
+      ]),
+    [posts],
+  );
   const postRef = useInstances(posts);
   const capRef = useInstances(caps);
   // 가로대: 이웃 기둥 사이를 잇고 입구는 비움. 간격이 모두 같아 한 모양을 돌려서 여러 개 그림(인스턴싱)
-  const rails = useMemo(() => deckFenceRails(deckFencePosts(FENCE_COUNT, FENCE_GAP)), []);
+  const rails = useMemo(
+    () => deckFenceRails(deckFencePosts(FENCE_COUNT, FENCE_GAP)),
+    [],
+  );
   const railLength = rails[0]?.length ?? 1;
   const lowRailRef = useRef<InstancedMesh>(null);
   const highRailRef = useRef<InstancedMesh>(null);
@@ -92,13 +119,20 @@ export default function SkyDeck(): React.ReactNode {
     <group>
       {/* 돌 광장 → 소원등 광장 돌길 (강 앞뒤 두 토막) */}
       {pathPieces.map((piece) => (
-        <mesh key={piece.center[0]} position={[piece.center[0], PATH_Y, piece.center[1]]} rotation={[0, piece.rotationY, 0]}>
+        <mesh
+          key={piece.center[0]}
+          position={[piece.center[0], PATH_Y, piece.center[1]]}
+          rotation={[0, piece.rotationY, 0]}
+        >
           <boxGeometry args={[1.5, 0.06, piece.length]} />
           <meshLambertMaterial color={PATH} />
         </mesh>
       ))}
       {/* 강 위 낮은 돌다리: 넓적한 돌판 + 양옆 낮은 돌턱 + 가운데 눈 */}
-      <group position={[stoneBridge.center[0], 0, stoneBridge.center[1]]} rotation={[0, stoneBridge.rotationY, 0]}>
+      <group
+        position={[stoneBridge.center[0], 0, stoneBridge.center[1]]}
+        rotation={[0, stoneBridge.rotationY, 0]}
+      >
         <mesh position={[0, 0.2, 0]}>
           <boxGeometry args={[1.8, 0.3, stoneBridge.length]} />
           <meshLambertMaterial color={STONE} flatShading />
@@ -116,15 +150,21 @@ export default function SkyDeck(): React.ReactNode {
       </group>
       {/* 둥근 돌 단: 테두리 + 윗면 눈 */}
       <mesh position={[cx, top / 2, cz]}>
-        <cylinderGeometry args={[SKY_DECK.radius, SKY_DECK.radius + 0.25, top, 18]} />
+        <cylinderGeometry
+          args={[SKY_DECK.radius, SKY_DECK.radius + 0.25, top, 18]}
+        />
         <meshLambertMaterial color={STONE_EDGE} flatShading />
       </mesh>
       <mesh position={[cx, top + 0.02, cz]}>
-        <cylinderGeometry args={[SKY_DECK.radius - 0.05, SKY_DECK.radius - 0.05, 0.05, 18]} />
+        <cylinderGeometry
+          args={[SKY_DECK.radius - 0.05, SKY_DECK.radius - 0.05, 0.05, 18]}
+        />
         <meshLambertMaterial color={STONE} flatShading />
       </mesh>
       <mesh position={[cx, top + 0.05, cz]}>
-        <cylinderGeometry args={[SKY_DECK.radius * 0.55, SKY_DECK.radius * 0.6, 0.03, 18]} />
+        <cylinderGeometry
+          args={[SKY_DECK.radius * 0.55, SKY_DECK.radius * 0.6, 0.03, 18]}
+        />
         <meshLambertMaterial color={SNOW} />
       </mesh>
       {/* 광장 쪽 계단 */}
@@ -137,11 +177,17 @@ export default function SkyDeck(): React.ReactNode {
         <meshLambertMaterial color={WOOD} />
       </instancedMesh>
       {/* 가로대 아래·위 2줄 */}
-      <instancedMesh ref={lowRailRef} args={[undefined, undefined, rails.length]}>
+      <instancedMesh
+        ref={lowRailRef}
+        args={[undefined, undefined, rails.length]}
+      >
         <boxGeometry args={[0.08, 0.08, railLength + 0.04]} />
         <meshLambertMaterial color={WOOD} />
       </instancedMesh>
-      <instancedMesh ref={highRailRef} args={[undefined, undefined, rails.length]}>
+      <instancedMesh
+        ref={highRailRef}
+        args={[undefined, undefined, rails.length]}
+      >
         <boxGeometry args={[0.08, 0.08, railLength + 0.04]} />
         <meshLambertMaterial color={WOOD} />
       </instancedMesh>
@@ -155,7 +201,7 @@ export default function SkyDeck(): React.ReactNode {
       ))}
       <Signpost
         title="소원등 날리기"
-        sub="지금 열려 있어요!"
+        sub="하늘로 소원을 날려보세요"
         position={[DECK_SIGN.position[0], 0, DECK_SIGN.position[1]]}
         rotationY={DECK_SIGN.rotationY}
       />
