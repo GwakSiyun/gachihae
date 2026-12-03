@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { VILLAGE_CAMERA, cameraFovFor, elevationBelowTopDeg, topEdgeElevationDeg } from "./camera";
-import { SKY_DECK } from "./places";
+import { PLAZA } from "./ground";
+import { BELL_PLACE, SKY_DECK } from "./places";
 import {
+  PLAZA_CLEAR,
   RISE_SECONDS,
   SKY_LANTERN_AREA,
   TOP_UI_SAFE_PX,
@@ -84,5 +86,19 @@ describe("폰에서 위쪽 버튼 줄 피하기", () => {
     const limit = elevationBelowTopDeg(fov, 844, topUiOffsetPx(390));
     expect(maxElevationDeg(limit)).toBeLessThan(limit);
     expect(maxElevationDeg(limit)).toBeGreaterThan(SKY_LANTERN_AREA.minElevationDeg + 5); // 하늘 띠는 넉넉히 남음
+  });
+});
+
+describe("하늘 등불이 한곳에 몰리지 않음", () => {
+  it("보신각 위에 걸린 등불도 한 줄에 모이지 않고, 보신각 12m 안은 3분의 1 아래", () => {
+    const slots = Array.from({ length: 300 }, (_, i) => skySlot(i + 1, 10));
+    for (const s of slots) expect(overBellPavilion(s.x, s.z)).toBe(false);
+    const zCounts = new Map<string, number>();
+    for (const s of slots) zCounts.set(s.z.toFixed(2), (zCounts.get(s.z.toFixed(2)) ?? 0) + 1);
+    expect(Math.max(...zCounts.values())).toBeLessThan(5);
+    const nearBell = slots.filter((s) => Math.hypot(s.x - BELL_PLACE.center[0], s.z - BELL_PLACE.center[1]) < 12).length;
+    expect(nearBell).toBeLessThan(100);
+    // 돌 광장 바로 위는 비움 (둘레에만)
+    for (const s of slots) expect(Math.hypot(s.x - PLAZA.center[0], s.z - PLAZA.center[1])).toBeGreaterThanOrEqual(PLAZA_CLEAR - 1e-6);
   });
 });
