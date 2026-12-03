@@ -22,9 +22,9 @@ export const FOLLOW = {
   minDistance: 2.5,
   maxDistance: 12,
   /** 마우스 휠 한 칸(deltaY 100)에 약 30% */
-  wheelZoom: 0.08,
+  wheelZoom: 0.014,
   /** 터치패드 스크롤 한 단계당 거리 변화율 (마우스보다 민감하게) */
-  touchpadZoom: 0.08,
+  touchpadZoom: 0.014,
 } as const;
 
 /** 걷는 빠르기 (m/초) */
