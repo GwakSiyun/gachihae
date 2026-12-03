@@ -2,6 +2,10 @@
 // 소원 id 마다 늘 같은 자리(새로고침해도 같음). 소원등 날리기 광장 위 하늘에 넓게 퍼져 떠 있다.
 // 내 등불은 광장에서 출발해 이 자리까지 천천히 떠오른다.
 import { VILLAGE_CAMERA } from "./camera";
+import { PLAZA } from "./ground";
+
+/** 돌 광장 중심에서 이 반경 안 하늘엔 등불을 두지 않음 (m) */
+export const PLAZA_CLEAR = 7;
 import { BELL_PLACE, BELL_TERRACE, SKY_DECK } from "./places";
 
 /**
@@ -11,7 +15,8 @@ import { BELL_PLACE, BELL_TERRACE, SKY_DECK } from "./places";
  */
 export const SKY_LANTERN_AREA = {
   /** 소원등 광장 위쪽 중심 (조금 뒤·왼쪽으로 — 화면 가운데 하늘 쪽) */
-  center: [SKY_DECK.center[0] - 4, SKY_DECK.center[1] - 6] as const,
+  // 마을 하늘 가운데쯤(보신각·소원등 광장·강 사이) 고정 — 소원등 광장 기준이었더니 광장을 북쪽으로 옮길 때 보신각 쪽으로 끌려가 등불이 몰렸다 (2026-12-03)
+  center: [6, -11] as const,
   minRadius: 2,
   maxRadius: 16,
   /** 수평선 아래 3° (나무·지붕 위로는 뜨게 아래 높이 하한도 둠) */
@@ -86,10 +91,24 @@ export function skySlot(id: number, topEdgeDeg: number): SkySlot {
   const angle = hash01(id, 1) * Math.PI * 2;
   // 반지름은 제곱근 분포 → 넓이 기준으로 고르게
   const r = a.minRadius + Math.sqrt(hash01(id, 2)) * (a.maxRadius - a.minRadius);
-  const x = a.center[0] + Math.cos(angle) * r;
+  let x = a.center[0] + Math.cos(angle) * r;
   let z = a.center[1] + Math.sin(angle) * r * 0.7;
   // 보신각 바로 위면 보신각 앞(카메라 쪽)으로 옮김 — 지붕에 박히거나 지붕 뒤로 숨지 않게
-  if (overBellPavilion(x, z)) z = BELL_PLACE.center[1] + BELL_TERRACE.front + 1;
+  // 보신각 위에 걸리면 축대 옆 바깥으로 흩어서 옮김 (예전엔 모두 보신각 앞 한 줄로 몰았다)
+  if (overBellPavilion(x, z)) {
+    const side = x >= BELL_PLACE.center[0] ? 1 : -1;
+    x = BELL_PLACE.center[0] + side * (BELL_TERRACE.halfWidth + 1 + hash01(id, 5) * 4);
+  }
+  // 돌 광장(처음 서는 곳) 바로 위 하늘은 비움 — 머리 위라 잘 안 보여서, 둘레(PLAZA_CLEAR ~ +3m)로 밀어냄
+  const px = x - PLAZA.center[0];
+  const pz = z - PLAZA.center[1];
+  const pd = Math.hypot(px, pz);
+  if (pd < PLAZA_CLEAR) {
+    const ang = pd > 0.01 ? Math.atan2(pz, px) : hash01(id, 6) * Math.PI * 2;
+    const r2 = PLAZA_CLEAR + hash01(id, 7) * 3;
+    x = PLAZA.center[0] + Math.cos(ang) * r2;
+    z = PLAZA.center[1] + Math.sin(ang) * r2;
+  }
   const dist = Math.hypot(x - VILLAGE_CAMERA.position[0], z - VILLAGE_CAMERA.position[2]);
   const elev = a.minElevationDeg + hash01(id, 3) * (maxElevationDeg(topEdgeDeg) - a.minElevationDeg);
   const y = Math.max(a.minHeight, heightAt(dist, elev));
