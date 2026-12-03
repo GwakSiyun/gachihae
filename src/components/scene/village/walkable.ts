@@ -1,11 +1,13 @@
 // 캐릭터가 걸을 수 있는 곳 — 순수 함수 (테스트 대상). v2 걷기용.
 // 1) 높이 지도: 어디에 서면 발 높이가 몇 m인지 (바닥 0 · 소원등 광장 1.2 · 보신각 축대 2.4 · 계단은 경사 · 아치 다리는 볼록)
 // 2) 한 걸음 규칙: 한 번에 MAX_STEP 보다 크게 오르내리지 못함 → 축대 벽은 계단으로만 오르고, 위에서 뛰어내리지도 못함
-// 3) 막힘: 강물(다리 위 제외) · 마을 밖 눈 언덕 · 나무 · 석등 · 팻말(소원등 광장·보신각·강가) · 소원등 광장 울타리 · 보신각 기단
+// 3) 막힘: 강물(다리 위 제외) · 마을 밖 눈 언덕 · 나무 · 석등 · 팻말(소원등 광장·보신각·강가) · 소원등 광장 울타리 · 종각 난간·기둥·종·당목
+//    (종각은 앞 계단 5칸으로 마루까지 올라갈 수 있음 — 마루 위에서 [종 치기])
 // 4) 부딪히면 벽을 따라 미끄러짐 (딱 멈추지 않게)
 // 배치 값은 마을 모델(places · riverLayout · decorLayout · BellPavilion · SkyDeck)과 같은 값을 쓴다.
 import { PLAZA } from "./ground";
 import { placeTrees, pathLanternSpots } from "./decorLayout";
+import { BASE_TOP, PILLAR_RADIUS, PILLAR_SPOTS } from "./pavilionLayout";
 import {
   BELL_DECK_PATH_HALF,
   BELL_PLACE,
@@ -70,7 +72,30 @@ const STONE_BRIDGE_TOP = 0.35; // SkyDeck 돌다리 윗면
 const STONE_BRIDGE_WALK_HALF = 0.8; // 양옆 돌턱(±0.95) 안쪽
 const DECK_FENCE_INNER = SKY_DECK.radius - 0.4; // 울타리(반지름 -0.2) 안쪽까지 걸음
 const DECK_WALL_OUTER = SKY_DECK.radius + 0.25; // 둥근 단 아래쪽이 조금 더 넓음
-const PAVILION = { halfWidth: 5.2, halfDepth: 4.3, stepsHalfWidth: 1.6, stepsFrontZ: 5.9 }; // BellPavilion 아래 기단·앞 계단
+/**
+ * 종각(BellPavilion) 치수 — 보신각 중심 기준, 축대 윗면(2.4)에서 잰 높이.
+ * 아래 기단(10.4×8.6, 높이 1.0) 위에 마루(8.4×6.8, 높이 1.9) — 앞 계단 5칸(칸 0.38, 깊이 0.5, 폭 3.2, z 3.4~5.9)으로 마루까지.
+ * 마루 둘레 난간(가로 ±4.0 · 세로 ±3.25, 앞은 계단 자리 |x|<1.7 만 열림). 마루 위: 기둥 4개 · 종 · 당목은 부딪힘
+ */
+const PAVILION = {
+  lowerHalfWidth: 5.2,
+  lowerHalfDepth: 4.3,
+  lowerTop: 1.0,
+  upperHalfWidth: 4.2,
+  upperHalfDepth: 3.4,
+  floor: BASE_TOP,
+  stepsHalfWidth: 1.6,
+  stepsBackZ: 3.4,
+  stepsFrontZ: 5.9,
+  stepCount: 5,
+  stepDepth: 0.5,
+  railHalfWidth: 4.0,
+  railHalfDepth: 3.25,
+  railOpenHalfWidth: 1.7,
+  /** 종 몸통 반지름 (부딪힘) · 당목(종 왼쪽 통나무) */
+  bellRadius: 0.95,
+  log: { x0: -2.8, x1: -1.0, halfDepth: 0.2 },
+};
 const BELL_FRONT_LANTERNS: readonly Vec2[] = [
   [-2.4, 6.3],
   [2.4, 6.3],
@@ -143,12 +168,13 @@ function deckLocal(x: number, z: number): { along: number; across: number; r: nu
 
 function blockedByObstacle(x: number, z: number, radius: number): boolean {
   for (const o of OBSTACLES) if (Math.hypot(x - o.x, z - o.z) < o.r + radius) return true;
-  // 보신각 아래 기단 + 앞 계단 (종 앞까지 올라가는 건 v5 에서)
+  // 종각 마루 위 기둥 · 종 · 당목
   const [bx, bz] = BELL_PLACE.center;
-  const lx = Math.abs(x - bx);
-  const lz = z - bz;
-  if (lx < PAVILION.halfWidth + radius && Math.abs(lz) < PAVILION.halfDepth + radius) return true;
-  if (lx < PAVILION.stepsHalfWidth + radius && lz >= 0 && lz < PAVILION.stepsFrontZ + radius) return true;
+  const px = x - bx;
+  const pz = z - bz;
+  for (const [cx, cz] of PILLAR_SPOTS) if (Math.hypot(px - cx, pz - cz) < PILLAR_RADIUS + radius) return true;
+  if (Math.hypot(px, pz) < PAVILION.bellRadius + radius) return true;
+  if (px > PAVILION.log.x0 - radius && px < PAVILION.log.x1 + radius && Math.abs(pz) < PAVILION.log.halfDepth + radius) return true;
   return false;
 }
 
@@ -223,7 +249,9 @@ export function walkHeight(x: number, z: number, radius: number = WALK.character
     if (side < BELL_TERRACE.stairsWidth / 2 + STAIR_RAIL + radius) return null;
   }
   if (Math.abs(x - bx) <= BELL_TERRACE.halfWidth && lz >= -BELL_TERRACE.back && lz <= BELL_TERRACE.front) {
-    return BELL_TERRACE.height;
+    const onPavilion = pavilionHeight(x - bx, lz, radius);
+    if (onPavilion === undefined) return BELL_TERRACE.height;
+    return onPavilion === null ? null : BELL_TERRACE.height + onPavilion;
   }
 
   // 소원등 광장 계단 · 위 (울타리 입구로만)
@@ -243,6 +271,30 @@ export function walkHeight(x: number, z: number, radius: number = WALK.character
   if (Math.hypot(x - PLAZA.center[0], z - PLAZA.center[1]) <= PLAZA.radius) return PLAZA_TOP;
   if (onStonePath(x, z)) return PATH_TOP;
   return 0;
+}
+
+/**
+ * 종각 위 높이 (축대 윗면 기준) — 종각이 아닌 곳이면 undefined, 설 수 없는 곳(난간)이면 null.
+ * 앞 계단은 칸마다 0.38m (한 걸음 0.4 안), 마루 1.9, 마루 밖 아래 기단 1.0
+ */
+function pavilionHeight(px: number, pz: number, radius: number): number | null | undefined {
+  const ax = Math.abs(px);
+  const P = PAVILION;
+  // 앞 계단 (마루 앞 가장자리 ~ 계단 앞끝)
+  if (ax < P.stepsHalfWidth - radius && pz >= P.stepsBackZ && pz <= P.stepsFrontZ) {
+    const k = Math.min(P.stepCount - 1, Math.max(0, Math.floor((P.stepsFrontZ - pz) / P.stepDepth)));
+    return (P.floor / P.stepCount) * (k + 1);
+  }
+  // 마루 — 둘레 난간에 몸이 걸리면 막힘 (앞쪽 계단 자리만 열림)
+  if (ax <= P.upperHalfWidth && Math.abs(pz) <= P.upperHalfDepth) {
+    const nearSide = ax > P.railHalfWidth - radius;
+    const nearBack = pz < -(P.railHalfDepth - radius);
+    const nearFront = pz > P.railHalfDepth - radius && ax > P.railOpenHalfWidth - radius;
+    if (nearSide || nearBack || nearFront) return null;
+    return P.floor;
+  }
+  if (ax <= P.lowerHalfWidth && Math.abs(pz) <= P.lowerHalfDepth) return P.lowerTop;
+  return undefined;
 }
 
 export interface WalkPosition {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { RIVER_SIGN } from "../../components/scene/village/riverLanternLayout";
-import { SKY_DECK, STEP, deckEntranceAngle, deckStairsLength } from "../../components/scene/village/places";
+import { BELL_PLACE, BELL_TERRACE, SKY_DECK, STEP, deckEntranceAngle, deckStairsLength } from "../../components/scene/village/places";
 import { PLAZA } from "../../components/scene/village/ground";
 import { zoneAt } from "./zones";
 
@@ -25,5 +25,14 @@ describe("가까이 가면 버튼 뜨는 자리", () => {
 
   it("돌 광장 가운데(처음 자리)에선 버튼 없음", () => {
     expect(zoneAt(PLAZA.center[0], PLAZA.center[1])).toBeNull();
+  });
+});
+
+describe("보신각 종 앞", () => {
+  it("종각 계단을 올라 마루 위면 [종 치기], 계단 앞 축대 위·계단 아래 바닥은 아님", () => {
+    const [bx, bz] = BELL_PLACE.center;
+    expect(zoneAt(bx, bz + 2)).toBe("bell");
+    expect(zoneAt(bx, bz + 6.5)).toBeNull(); // 축대 위 종각 계단 앞
+    expect(zoneAt(bx, bz + BELL_TERRACE.front + 3)).toBeNull();
   });
 });
