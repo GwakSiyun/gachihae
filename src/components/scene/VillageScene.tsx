@@ -30,7 +30,8 @@ import SkyLanterns from "./village/SkyLanterns";
 import SnowPines from "./village/SnowPines";
 import type { PublicWish } from "@/lib/wishes/types";
 import River from "./village/River";
-import { BELL_PLACE, BELL_TERRACE } from "./village/places";
+import { PALETTE } from "./village/palette";
+import { BELL_DECK_PATH_HALF, BELL_PLACE, BELL_TERRACE, bellDeckPath } from "./village/places";
 import { bellPathAroundBridge } from "./village/riverLayout";
 import { Stairs, StoneTerrace } from "./village/Terrace";
 
@@ -177,17 +178,26 @@ function makeRidge(
   return g;
 }
 
-/** 돌 광장 → 보신각 돌길 — 다리 앞뒤 두 토막 (물 위로 돌길이 지나가지 않게) */
+/** 돌길 판 가운데 높이 — 윗면 0.07: 돌 광장 테두리(0.08)·쉼터(0.1) 밑으로 들어가게 (같은 높이로 겹치면 깜빡이고, 위로 올라오면 어색함) */
+const PATH_Y = 0.04;
+
+/** 돌 광장 → 보신각 돌길(다리 앞뒤 두 토막, 물 위로 지나가지 않게) + 보신각 ↔ 소원등 광장 돌길 — 색은 모든 길 같은 PALETTE.path */
 function BellPath(): React.ReactNode {
   const segments = useMemo(() => bellPathAroundBridge(), []);
+  const toDeck = useMemo(() => bellDeckPath(), []);
   return (
     <>
       {segments.map((seg) => (
-        <mesh key={seg.center[1]} position={[seg.center[0], 0.05, seg.center[1]]} rotation={[0, seg.rotationY, 0]}>
+        <mesh key={seg.center[1]} position={[seg.center[0], PATH_Y, seg.center[1]]} rotation={[0, seg.rotationY, 0]}>
           <boxGeometry args={[2.2, 0.06, seg.length]} />
-          <meshLambertMaterial color="#8a83ab" />
+          <meshLambertMaterial color={PALETTE.path} />
         </mesh>
       ))}
+      {/* 다른 길보다 5mm 낮게 — 양 끝에서 다른 길과 겹쳐도 같은 높이가 아니라 깜빡이지 않음 (색이 같아 한 길처럼 보임) */}
+      <mesh position={[toDeck.center[0], PATH_Y - 0.005, toDeck.center[1]]} rotation={[0, toDeck.rotationY, 0]}>
+        <boxGeometry args={[BELL_DECK_PATH_HALF * 2, 0.06, toDeck.length]} />
+        <meshLambertMaterial color={PALETTE.path} />
+      </mesh>
     </>
   );
 }

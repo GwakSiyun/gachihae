@@ -17,10 +17,21 @@ export function stepsFor(height: number): number {
 
 /** 소원등 날리기 광장 — 오른쪽 가운데, 돌 축대 위 둥근 광장(콘셉트 이미지). v1 에서 유일하게 열린 장소 */
 // 앞(카메라 쪽)으로 강이 지나가도록 광장과 사이를 넓게 (돌길 위에 돌다리가 놓일 자리)
-export const SKY_DECK = { center: [12, -9] as Vec2, radius: 3.6, height: 1.2, stairsWidth: 2.2 };
+export const SKY_DECK = { center: [13, -13] as Vec2, radius: 3.6, height: 1.2, stairsWidth: 2.2 };
 
-/** "소원등 날리기" 팻말 자리 — 계단 왼쪽(보신각 쪽) 석등 너머, 강에서 떨어진 눈 바닥 (예전엔 강 위에 꽂혀 보였다) */
-export const DECK_SIGN = { position: [5.8, -8.4] as Vec2, rotationY: -0.15, halfWidth: 0.875 };
+/**
+ * "소원등 날리기" 팻말 자리 — 계단 왼쪽(보신각 쪽) 석등 너머 눈 바닥. 광장 입구 방향 기준으로 계산해서 광장을 옮기면 같이 따라감.
+ * (2026-12-03 광장을 (12,-9) → (13,-13) 으로 옮겨 보신각 축대와 사이에 길이 지나가게 함)
+ */
+export const DECK_SIGN = ((): { position: Vec2; rotationY: number; halfWidth: number } => {
+  const a = Math.atan2(PLAZA.center[1] - SKY_DECK.center[1], PLAZA.center[0] - SKY_DECK.center[0]) + 0.7;
+  const r = SKY_DECK.radius + 2.2;
+  return {
+    position: [SKY_DECK.center[0] + Math.cos(a) * r, SKY_DECK.center[1] + Math.sin(a) * r],
+    rotationY: -0.15,
+    halfWidth: 0.875,
+  };
+})();
 
 /** 소원등 광장 계단 길이 (광장 가장자리에서 바깥으로) */
 export function deckStairsLength(): number {
@@ -154,3 +165,18 @@ export function deckEntranceLanterns(): [Vec2, Vec2] {
     [SKY_DECK.center[0] + Math.cos(a - side) * r, SKY_DECK.center[1] + Math.sin(a - side) * r],
   ];
 }
+
+/**
+ * 보신각 ↔ 소원등 광장 돌길 — 보신각 축대 계단 맨 아래(보신각 돌길이 끝나는 곳)에서 소원등 광장 계단 맨 아래까지.
+ * 보신각 축대와 소원등 광장 사이 눈 바닥을 지나감 (강은 건너지 않음)
+ */
+export function bellDeckPath(): PathSegment {
+  const start: Vec2 = [BELL_PLACE.center[0], BELL_PLACE.center[1] + bellTerraceStairsBottom()];
+  const a = deckEntranceAngle();
+  const reach = SKY_DECK.radius + deckStairsLength();
+  const tip: Vec2 = [SKY_DECK.center[0] + Math.cos(a) * reach, SKY_DECK.center[1] + Math.sin(a) * reach];
+  return pathBetween(start, 0, tip, 0);
+}
+
+/** 보신각 ↔ 소원등 광장 돌길 반폭 */
+export const BELL_DECK_PATH_HALF = 0.75;

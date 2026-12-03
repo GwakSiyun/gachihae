@@ -7,6 +7,8 @@ import {
   DECK_SIGN,
   RESERVED_SPOTS,
   SKY_DECK,
+  BELL_DECK_PATH_HALF,
+  bellDeckPath,
   bellTerraceStairsBottom,
   deckEntranceAngle,
   deckPath,
@@ -63,6 +65,7 @@ export function isBlocked(x: number, z: number, margin: number): boolean {
   if (distanceToRiver(x, z) < RIVER_WIDTH / 2 + RIVER_BANK + margin) return true;
   for (const seg of bellPathAroundBridge()) if (nearPath(x, z, seg, 1.1 + 0.4 + margin)) return true;
   if (nearPath(x, z, deckPath(), 0.75 + 0.4 + margin)) return true;
+  if (nearPath(x, z, bellDeckPath(), BELL_DECK_PATH_HALF + 0.4 + margin)) return true;
   if (Math.hypot(x - DECK_SIGN.position[0], z - DECK_SIGN.position[1]) < DECK_SIGN.halfWidth + 0.5 + margin) return true;
   for (const [rx, rz] of [RESERVED_SPOTS.charmShop, RESERVED_SPOTS.foodStall]) {
     if (Math.hypot(x - rx, z - rz) < 4 + margin) return true;

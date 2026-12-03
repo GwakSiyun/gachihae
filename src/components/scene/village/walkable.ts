@@ -7,9 +7,11 @@
 import { PLAZA } from "./ground";
 import { placeTrees, pathLanternSpots } from "./decorLayout";
 import {
+  BELL_DECK_PATH_HALF,
   BELL_PLACE,
   BELL_TERRACE,
   DECK_SIGN,
+  bellDeckPath,
   SKY_DECK,
   STEP,
   deckEntranceAngle,
@@ -77,7 +79,7 @@ const BELL_SIGN: Vec2 = [-3.7, BELL_PLACE.frontRow]; // BosingakPlace 팻말 (�
 
 /** 돌 광장 윗면 · 돌길 윗면 높이 (VillageGround · BellPath · SkyDeck 돌길) */
 const PLAZA_TOP = 0.125;
-const PATH_TOP = 0.08; // 돌길 판: 가운데 0.05 + 두께 0.06 / 2
+const PATH_TOP = 0.07; // 돌길 판: 가운데 0.04 + 두께 0.06 / 2
 
 function distanceToSegment(px: number, pz: number, a: Vec2, b: Vec2): number {
   const dx = b[0] - a[0];
@@ -91,6 +93,7 @@ function distanceToSegment(px: number, pz: number, a: Vec2, b: Vec2): number {
 const STONE_PATHS: readonly { a: Vec2; b: Vec2; half: number }[] = [
   ...bellPathAroundBridge().map((seg) => ({ ends: segmentEnds(seg), half: 1.1 })),
   ...deckPathAroundStream().map((seg) => ({ ends: segmentEnds(seg), half: 0.75 })),
+  { ends: segmentEnds(bellDeckPath()), half: BELL_DECK_PATH_HALF },
 ].map(({ ends, half }) => ({ a: ends[0], b: ends[1], half }));
 
 function onStonePath(x: number, z: number): boolean {
@@ -236,7 +239,7 @@ export function walkHeight(x: number, z: number, radius: number = WALK.character
     if (deck.r > DECK_FENCE_INNER && !inCorridor) return null; // 울타리
     return SKY_DECK.height;
   }
-  // 돌 광장·돌길은 눈 바닥보다 살짝 높음 (VillageGround 광장 윗면 약 0.125 · 돌길 0.08) — 0 으로 두면 발이 돌판에 묻힘
+  // 돌 광장·돌길은 눈 바닥보다 살짝 높음 (VillageGround 광장 윗면 약 0.125 · 돌길 0.07) — 0 으로 두면 발이 돌판에 묻힘
   if (Math.hypot(x - PLAZA.center[0], z - PLAZA.center[1]) <= PLAZA.radius) return PLAZA_TOP;
   if (onStonePath(x, z)) return PATH_TOP;
   return 0;
