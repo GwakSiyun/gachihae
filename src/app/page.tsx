@@ -1,5 +1,6 @@
 import FeedbackButton from "@/components/FeedbackButton";
 import LoadingScreen from "@/components/LoadingScreen";
+import MusicToggle from "@/components/MusicToggle";
 import Joystick from "@/components/player/Joystick";
 import ProximityActions from "@/components/player/ProximityActions";
 import SceneLoader from "@/components/scene/SceneLoader";
@@ -42,8 +43,9 @@ export default async function Home(): Promise<React.ReactNode> {
         <Minimap />
       </header>
 
-      {/* 오른쪽 위 [의견 보내기] */}
+      {/* 오른쪽 위 [의견 보내기] · 그 아래 배경음악 켜기·끄기 */}
       <FeedbackButton />
+      <MusicToggle />
 
       {/* 폰 조이스틱 (왼쪽 아래, 터치 화면에서만) */}
       <Joystick />
