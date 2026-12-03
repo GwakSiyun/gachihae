@@ -18,6 +18,13 @@ export const FOLLOW = {
   pitchPerPx: 0.005,
   /** 카메라가 땅보다 이만큼은 위에 */
   minHeightAboveGround: 0.35,
+  /** 확대·축소 범위 (캐릭터에서 카메라까지 거리, m) */
+  minDistance: 2.5,
+  maxDistance: 12,
+  /** 마우스 휠 한 칸(deltaY 100)에 약 30% */
+  wheelZoom: 0.08,
+  /** 터치패드 스크롤 한 단계당 거리 변화율 (마우스보다 민감하게) */
+  touchpadZoom: 0.08,
 } as const;
 
 /** 걷는 빠르기 (m/초) */
@@ -38,15 +45,26 @@ export function orbitPosition(
   groundY: number,
 ): [number, number, number] {
   const flat = Math.cos(pitch) * distance;
-  const y = Math.max(groundY + FOLLOW.minHeightAboveGround, target[1] + Math.sin(pitch) * distance);
-  return [target[0] + Math.sin(yaw) * flat, y, target[2] + Math.cos(yaw) * flat];
+  const y = Math.max(
+    groundY + FOLLOW.minHeightAboveGround,
+    target[1] + Math.sin(pitch) * distance,
+  );
+  return [
+    target[0] + Math.sin(yaw) * flat,
+    y,
+    target[2] + Math.cos(yaw) * flat,
+  ];
 }
 
 /**
  * 입력(x: 오른쪽 +, y: 앞 +, 길이 0~1) → 땅 위 이동 방향 (카메라가 보는 쪽이 앞).
  * 길이가 1 넘으면 1로 (대각선이 더 빠르지 않게)
  */
-export function moveVector(inputX: number, inputY: number, yaw: number): { dx: number; dz: number; amount: number } {
+export function moveVector(
+  inputX: number,
+  inputY: number,
+  yaw: number,
+): { dx: number; dz: number; amount: number } {
   const len = Math.hypot(inputX, inputY);
   if (len < 1e-3) return { dx: 0, dz: 0, amount: 0 };
   const k = len > 1 ? 1 / len : 1;
@@ -59,17 +77,51 @@ export function moveVector(inputX: number, inputY: number, yaw: number): { dx: n
 }
 
 /** 지금 각도에서 목표 각도로 가장 짧은 쪽으로 maxStep 만큼만 */
-export function turnToward(current: number, target: number, maxStep: number): number {
-  const diff = Math.atan2(Math.sin(target - current), Math.cos(target - current));
+export function turnToward(
+  current: number,
+  target: number,
+  maxStep: number,
+): number {
+  const diff = Math.atan2(
+    Math.sin(target - current),
+    Math.cos(target - current),
+  );
   if (Math.abs(diff) <= maxStep) return target;
   return current + Math.sign(diff) * maxStep;
 }
 
 /** 누른 키 → 입력 (WASD · 방향키) */
-export function keyboardVector(keys: ReadonlySet<string>): { x: number; y: number } {
+export function keyboardVector(keys: ReadonlySet<string>): {
+  x: number;
+  y: number;
+} {
   const on = (...codes: string[]): boolean => codes.some((c) => keys.has(c));
   return {
-    x: (on("KeyD", "ArrowRight") ? 1 : 0) - (on("KeyA", "ArrowLeft") ? 1 : 0),
-    y: (on("KeyW", "ArrowUp") ? 1 : 0) - (on("KeyS", "ArrowDown") ? 1 : 0),
+    x: (on('KeyD', 'ArrowRight') ? 1 : 0) - (on('KeyA', 'ArrowLeft') ? 1 : 0),
+    y: (on('KeyW', 'ArrowUp') ? 1 : 0) - (on('KeyS', 'ArrowDown') ? 1 : 0),
   };
+}
+
+export function clampDistance(distance: number): number {
+  return Math.min(FOLLOW.maxDistance, Math.max(FOLLOW.minDistance, distance));
+}
+
+/** 마우스 휠 → 새 거리 (아래로 굴리면 멀리, 위로 굴리면 가까이). 배율로 바꿔 가까울수록 섬세하게 */
+export function zoomByWheel(distance: number, deltaY: number): number {
+  return clampDistance(distance * Math.exp(deltaY * FOLLOW.wheelZoom));
+}
+
+/** 터치패드 스크롤 → 새 거리 (한 단계당 약 50% 변화) */
+export function zoomByTouchpad(distance: number, delta: number): number {
+  return clampDistance(distance * Math.exp(delta * FOLLOW.touchpadZoom));
+}
+
+/** 두 손가락 → 새 거리 (벌리면 가까이: 손가락 사이가 2배 넓어지면 거리 절반) */
+export function zoomByPinch(
+  distance: number,
+  previousGap: number,
+  gap: number,
+): number {
+  if (previousGap <= 0 || gap <= 0) return distance;
+  return clampDistance(distance * (previousGap / gap));
 }

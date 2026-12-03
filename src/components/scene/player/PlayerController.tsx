@@ -3,6 +3,7 @@
 // 내 캐릭터 + 3인칭 카메라 — 마을 장면(Canvas) 안.
 // 이동: PC WASD·방향키 / 폰 조이스틱(joystickInput). 카메라가 보는 쪽이 앞. 걸을 수 있는 곳 계산(walkable)으로 높이·막힘·미끄러짐.
 // 시점: 화면을 끌면 캐릭터 둘레로 돌고(좌우), 위아래로 끌면 하늘도 올려다봄. 짧게 누르기는 등불 고르기(등불 코드가 처리).
+// 확대·축소: 마우스 휠 / 두 손가락 벌리기·모으기 (2.5 ~ 12m).
 // 매 프레임 바뀌는 값(위치·각도·빠르기)은 ref 로만 — 다시 그리기 없음.
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
@@ -14,7 +15,18 @@ import Character from "../character/Character";
 import { HANBOK_COLORS } from "../character/characterLook";
 import { cameraFovFor } from "../village/camera";
 import { moveCharacter, spawnPosition, type WalkPosition } from "../village/walkable";
-import { FOLLOW, TURN_SPEED, WALK_SPEED, clampPitch, keyboardVector, moveVector, orbitPosition, turnToward } from "./followCamera";
+import {
+  FOLLOW,
+  TURN_SPEED,
+  WALK_SPEED,
+  clampPitch,
+  keyboardVector,
+  moveVector,
+  orbitPosition,
+  turnToward,
+  zoomByPinch,
+  zoomByWheel,
+} from "./followCamera";
 
 /** 캐릭터 크기 배율 */
 const PLAYER_SCALE = 1.35;
@@ -31,6 +43,8 @@ export default function PlayerController(): React.ReactNode {
   const facing = useRef<number>(Math.PI); // 처음엔 북쪽(보신각)을 봄
   const yaw = useRef<number>(FOLLOW.startYaw);
   const pitch = useRef<number>(FOLLOW.startPitch);
+  /** 캐릭터에서 카메라까지 거리 — 휠·두 손가락으로 바뀜 */
+  const distance = useRef<number>(FOLLOW.distance);
   const speed = useRef<number>(0);
   const keys = useRef<Set<string>>(new Set());
   const look = useRef<Vector3>(new Vector3());
@@ -60,29 +74,49 @@ export default function PlayerController(): React.ReactNode {
     };
   }, []);
 
-  // 화면 끌어서 시점 돌리기 (한 손가락·마우스)
-  const dragging = useRef<{ id: number; x: number; y: number } | null>(null);
+  // 화면 끌어서 시점 돌리기 (한 손가락·마우스) · 두 손가락 벌리기/모으기와 마우스 휠로 확대·축소
+  // 두 손가락을 쓰는 동안엔 회전하지 않음 (화면이 같이 돌지 않게)
+  const pointers = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchGap = useRef<number>(0);
   useEffect((): (() => void) => {
     const el = gl.domElement;
+    const gapNow = (): number => {
+      const [a, b] = [...pointers.current.values()];
+      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+    };
     const onDown = (e: PointerEvent): void => {
-      dragging.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.current.size === 2) pinchGap.current = gapNow();
     };
     const onMove = (e: PointerEvent): void => {
-      const last = dragging.current;
-      if (!last || last.id !== e.pointerId) return;
+      const last = pointers.current.get(e.pointerId);
+      if (!last) return;
+      pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.current.size >= 2) {
+        const gap = gapNow();
+        distance.current = zoomByPinch(distance.current, pinchGap.current, gap);
+        pinchGap.current = gap;
+        return;
+      }
       yaw.current -= (e.clientX - last.x) * FOLLOW.yawPerPx;
       pitch.current = clampPitch(pitch.current + (e.clientY - last.y) * FOLLOW.pitchPerPx);
-      dragging.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
     };
     const onUp = (e: PointerEvent): void => {
-      if (dragging.current?.id === e.pointerId) dragging.current = null;
+      pointers.current.delete(e.pointerId);
+      if (pointers.current.size < 2) pinchGap.current = 0;
+    };
+    const onWheel = (e: WheelEvent): void => {
+      e.preventDefault(); // 페이지가 같이 스크롤·확대되지 않게
+      distance.current = zoomByWheel(distance.current, e.deltaY);
     };
     el.addEventListener("pointerdown", onDown);
+    el.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
     return (): void => {
       el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("wheel", onWheel);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
@@ -130,7 +164,7 @@ export default function PlayerController(): React.ReactNode {
 
     // 카메라: 캐릭터 둘레 궤도 위치로 부드럽게 따라감
     const target: [number, number, number] = [p.x, shownY.current + FOLLOW.lookHeight, p.z];
-    const [cx, cy, cz] = orbitPosition(target, yaw.current, pitch.current, FOLLOW.distance, shownY.current);
+    const [cx, cy, cz] = orbitPosition(target, yaw.current, pitch.current, distance.current, shownY.current);
     if (!placed.current) {
       camera.position.set(cx, cy, cz);
       placed.current = true;
