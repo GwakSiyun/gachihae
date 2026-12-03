@@ -1,4 +1,5 @@
 import FeedbackButton from "@/components/FeedbackButton";
+import LoadingScreen from "@/components/LoadingScreen";
 import Joystick from "@/components/player/Joystick";
 import ProximityActions from "@/components/player/ProximityActions";
 import SceneLoader from "@/components/scene/SceneLoader";
@@ -52,6 +53,9 @@ export default async function Home(): Promise<React.ReactNode> {
 
       <WishComposer />
       <WishCard />
+
+      {/* 첫 로딩 화면 — 장면이 실제로 그려지면 사라짐 (맨 위) */}
+      <LoadingScreen />
     </main>
   );
 }

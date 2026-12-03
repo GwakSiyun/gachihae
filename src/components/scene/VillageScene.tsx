@@ -6,7 +6,7 @@
 // 성능 원칙: 그림자 없음 · 텍스처·이미지 파일 없음(빛 번짐도 셰이더 계산) · 조명 2개 · 픽셀 비율 최대 1.5, 느리면 1로 자동
 // 에셋은 전부 코드로 만든 기본 도형 — 외부 3D 파일·라이선스 대상 없음
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   BackSide,
   BufferAttribute,
@@ -14,6 +14,7 @@ import {
   Color,
   Vector3,
 } from "three";
+import { emitSceneStage } from "@/lib/sceneProgress";
 import PerfOverlay, { PerfProbe, type PerfOverlayHandle, type QualityStatus } from "./PerfOverlay";
 import { MEASURE_SECONDS, WARMUP_SECONDS, nextDpr, startDpr } from "./quality";
 import VillageGround from "./village/VillageGround";
@@ -247,8 +248,19 @@ function AdaptiveDpr({ statusRef }: { statusRef: RefObject<QualityStatus> }): nu
   return null;
 }
 
+/** 첫 화면이 실제로 몇 번 그려지면 로딩 화면에 "준비 끝" 알림 */
+function FirstFrames(): null {
+  const frames = useRef<number>(0);
+  useFrame((): void => {
+    frames.current += 1;
+    if (frames.current === 3) emitSceneStage("ready");
+  });
+  return null;
+}
+
 function NoWebGL(): React.ReactNode {
-  // WebGL이 안 되는 기기 — CSS 하늘(부모 배경)만 보이고 안내 한 줄
+  // WebGL이 안 되는 기기 — CSS 하늘(부모 배경)만 보이고 안내 한 줄 (로딩 화면은 닫아 안내가 보이게)
+  useEffect((): void => emitSceneStage("ready"), []);
   return (
     <p className="absolute inset-x-0 bottom-10 px-6 text-center text-sm text-sub">
       이 기기에서는 3D 장면을 보여 줄 수 없어요.
@@ -266,6 +278,8 @@ export default function VillageScene({ wishes, riverWishes }: { wishes: PublicWi
   const [initialDpr] = useState<number>(() => startDpr(window.devicePixelRatio));
   const overlay = useRef<PerfOverlayHandle>(null);
   const quality = useRef<QualityStatus>({ averageFps: null, lowered: false });
+  // 로딩 화면 진행: 장면 코드가 붙음
+  useEffect((): void => emitSceneStage("mounted"), []);
 
   return (
     <>
@@ -277,7 +291,9 @@ export default function VillageScene({ wishes, riverWishes }: { wishes: PublicWi
         gl={{ antialias: true, powerPreference: "default" }}
         camera={{ fov: 55, near: 0.1, far: 220, position: [CAMERA_POSITION.x, CAMERA_POSITION.y, CAMERA_POSITION.z] }}
         fallback={<NoWebGL />}
+        onCreated={(): void => emitSceneStage("drawing")}
       >
+        <FirstFrames />
         <fog attach="fog" args={[FOG, 30, 110]} />
         {/* three.js 조명은 물리 단위라 세기가 약 1/π로 들어감 → 예전 0.9는 언덕이 거의 검게 나왔다 */}
         {/* 거의 흰 하늘빛 + 앞 오른쪽에서 오는 주황 새벽빛 — 눈은 희게, 돌은 회색으로 (예전 라벤더빛 조명은 모든 걸 보라로 물들였다) */}
