@@ -24,6 +24,17 @@ body {
   overscroll-behavior: none;
 }
 
+/* 로딩 화면 소원 등불 — 위아래로 살랑 */
+@keyframes gh-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
 /* 3D가 뜨기 전·WebGL이 안 될 때 보이는 하늘 — 장면 색과 맞춘 CSS 그라데이션 */
 .sky-fallback {
   background: linear-gradient(
