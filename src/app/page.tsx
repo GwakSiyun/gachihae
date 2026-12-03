@@ -2,6 +2,7 @@ import FeedbackButton from "@/components/FeedbackButton";
 import Joystick from "@/components/player/Joystick";
 import ProximityActions from "@/components/player/ProximityActions";
 import SceneLoader from "@/components/scene/SceneLoader";
+import Minimap from "@/components/player/Minimap";
 import MyWishes from "@/components/wish/MyWishes";
 import WishCard from "@/components/wish/WishCard";
 import WishComposer from "@/components/wish/WishComposer";
@@ -36,6 +37,8 @@ export default async function Home(): Promise<React.ReactNode> {
         <p className="mt-0.5 text-[11px] text-sub drop-shadow">새해 소원 등불 날리기 · 온라인 해맞이</p>
         {/* 제목 아래 [내 소원] — 헤더는 장면 조작을 막지 않게 pointer-events-none, 버튼만 누를 수 있음 */}
         <MyWishes />
+        {/* 미니맵 — [내 소원] 아래 (북쪽 보신각이 위) */}
+        <Minimap />
       </header>
 
       {/* 오른쪽 위 [의견 보내기] */}
