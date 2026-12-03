@@ -8,6 +8,7 @@ import {
   orbitPosition,
   turnToward,
   zoomByPinch,
+  zoomByTouchpad,
   zoomByWheel,
 } from "./followCamera";
 
@@ -72,6 +73,17 @@ describe("확대·축소", () => {
     expect(zoomByWheel(6, 100)).toBeGreaterThan(6);
     expect(zoomByWheel(6, -100)).toBeLessThan(6);
     expect(zoomByWheel(6, 0)).toBe(6);
+  });
+
+  it("마우스 휠 한 칸(deltaY 100)은 조금씩 (끝에서 끝으로 튀지 않음)", () => {
+    const r = zoomByWheel(6, 100) / 6;
+    expect(r).toBeGreaterThan(1.05);
+    expect(r).toBeLessThan(1.3);
+  });
+
+  it("터치패드 핀치(작은 deltaY)는 더 민감하게, 방향은 휠과 같음", () => {
+    expect(zoomByTouchpad(6, 5)).toBeGreaterThan(zoomByWheel(6, 5));
+    expect(zoomByTouchpad(6, -5)).toBeLessThan(6);
   });
 
   it("두 손가락: 벌리면 가까이, 모으면 멀리, 이상한 값은 그대로", () => {

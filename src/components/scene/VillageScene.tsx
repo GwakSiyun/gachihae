@@ -1,55 +1,55 @@
-'use client';
+"use client";
 
 // 새벽 눈 마을 — v1 메인 장면 (카메라 고정, v2 부터 캐릭터를 따라가는 3인칭)
 // 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 소원등 광장(SkyDeck) + 보신각(BosingakPlace) + 강·다리 + 눈 소나무·길가 석등(바닥 불빛) + 하늘 소원 등불(SkyLanterns — 서버 목록 + 방금 날린 내 등불) + 강 소원등(RiverLanterns)·강가 팻말
 // 장소(보신각·소원등 광장 등)는 다음 PR들에서 하나씩 올린다
 // 성능 원칙: 그림자 없음 · 텍스처·이미지 파일 없음(빛 번짐도 셰이더 계산) · 조명 2개 · 픽셀 비율 최대 1.5, 느리면 1로 자동
 // 에셋은 전부 코드로 만든 기본 도형 — 외부 3D 파일·라이선스 대상 없음
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   BackSide,
   BufferAttribute,
   BufferGeometry,
   Color,
   Vector3,
-} from 'three';
-import { emitSceneStage } from '@/lib/sceneProgress';
+} from "three";
+import { emitSceneStage } from "@/lib/sceneProgress";
 import PerfOverlay, {
   PerfProbe,
   type PerfOverlayHandle,
   type QualityStatus,
-} from './PerfOverlay';
-import { MEASURE_SECONDS, WARMUP_SECONDS, nextDpr, startDpr } from './quality';
-import VillageGround from './village/VillageGround';
-import { VILLAGE_CAMERA } from './village/camera';
-import BosingakPlace from './village/BosingakPlace';
-import SkyDeck from './village/SkyDeck';
-import ArchBridge from './village/ArchBridge';
-import PathLanterns from './village/PathLanterns';
-import PlayerController from './player/PlayerController';
-import RiverLanterns from './village/RiverLanterns';
-import { RIVER_SIGN } from './village/riverLanternLayout';
-import Signpost from './village/Signpost';
-import SkyLanterns from './village/SkyLanterns';
-import SnowPines from './village/SnowPines';
-import type { PublicWish } from '@/lib/wishes/types';
-import River from './village/River';
-import { PALETTE } from './village/palette';
+} from "./PerfOverlay";
+import { MEASURE_SECONDS, WARMUP_SECONDS, nextDpr, startDpr } from "./quality";
+import VillageGround from "./village/VillageGround";
+import { VILLAGE_CAMERA } from "./village/camera";
+import BosingakPlace from "./village/BosingakPlace";
+import SkyDeck from "./village/SkyDeck";
+import ArchBridge from "./village/ArchBridge";
+import PathLanterns from "./village/PathLanterns";
+import PlayerController from "./player/PlayerController";
+import RiverLanterns from "./village/RiverLanterns";
+import { RIVER_SIGN } from "./village/riverLanternLayout";
+import Signpost from "./village/Signpost";
+import SkyLanterns from "./village/SkyLanterns";
+import SnowPines from "./village/SnowPines";
+import type { PublicWish } from "@/lib/wishes/types";
+import River from "./village/River";
+import { PALETTE } from "./village/palette";
 import {
   BELL_DECK_PATH_HALF,
   BELL_PLACE,
   BELL_TERRACE,
   bellDeckPath,
-} from './village/places';
-import { bellPathAroundBridge } from './village/riverLayout';
-import { Stairs, StoneTerrace } from './village/Terrace';
+} from "./village/places";
+import { bellPathAroundBridge } from "./village/riverLayout";
+import { Stairs, StoneTerrace } from "./village/Terrace";
 
-const SKY_TOP = new Color('#0b1530');
-const SKY_MID = new Color('#26306a');
-const SKY_HORIZON = new Color('#8a4f6a');
-const SKY_GLOW = new Color('#f29350');
-const FOG = '#5b5488'; // 예전 #3a3560 은 너무 어두워 먼 산·건물이 검게 물들었다
+const SKY_TOP = new Color("#0b1530");
+const SKY_MID = new Color("#26306a");
+const SKY_HORIZON = new Color("#8a4f6a");
+const SKY_GLOW = new Color("#f29350");
+const FOG = "#5b5488"; // 예전 #3a3560 은 너무 어두워 먼 산·건물이 검게 물들었다
 
 // 마을을 비스듬히 내려다보는 고정 카메라 (콘셉트 이미지처럼 위에서 앞쪽으로)
 const CAMERA_POSITION = new Vector3(...VILLAGE_CAMERA.position);
@@ -128,7 +128,7 @@ function Stars(): React.ReactNode {
       positions[i * 3 + 2] = Math.sin(theta) * r * 80;
     }
     const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(positions, 3));
+    g.setAttribute("position", new BufferAttribute(positions, 3));
     return g;
   }, []);
 
@@ -195,8 +195,8 @@ function makeRidge(
     }
   }
   const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(positions, 3));
-  g.setAttribute('color', new BufferAttribute(colors, 3));
+  g.setAttribute("position", new BufferAttribute(positions, 3));
+  g.setAttribute("color", new BufferAttribute(colors, 3));
   g.setIndex(index);
   return g;
 }
@@ -243,11 +243,11 @@ function Ridges(): React.ReactNode {
   // 바닥(눈 언덕)이 끝나는 곳(z ≈ -63)보다 뒤에, 언덕 위로 솟게 높이를 잡음 — 예전엔 언덕에 묻혀 검은 조각만 보였다
   // 라벤더빛 바위 + 눈 덮인 봉우리 (예전엔 거의 검은 실루엣이라 가까운 벽처럼 보였다)
   const ridgeFar = useMemo(
-    () => makeRidge(220, 34, 8, 10, 11, '#e6e1fa', '#8478ae'),
+    () => makeRidge(220, 34, 8, 10, 11, "#e6e1fa", "#8478ae"),
     [],
   );
   const ridgeMid = useMemo(
-    () => makeRidge(190, 30, 5, 7, 19, '#dbd5f3', '#665c96'),
+    () => makeRidge(190, 30, 5, 7, 19, "#dbd5f3", "#665c96"),
     [],
   );
   return (
@@ -296,14 +296,14 @@ function FirstFrames(): null {
   const frames = useRef<number>(0);
   useFrame((): void => {
     frames.current += 1;
-    if (frames.current === 3) emitSceneStage('ready');
+    if (frames.current === 3) emitSceneStage("ready");
   });
   return null;
 }
 
 function NoWebGL(): React.ReactNode {
   // WebGL이 안 되는 기기 — CSS 하늘(부모 배경)만 보이고 안내 한 줄 (로딩 화면은 닫아 안내가 보이게)
-  useEffect((): void => emitSceneStage('ready'), []);
+  useEffect((): void => emitSceneStage("ready"), []);
   return (
     <p className="absolute inset-x-0 bottom-10 px-6 text-center text-sm text-sub">
       이 기기에서는 3D 장면을 보여 줄 수 없어요.
@@ -312,7 +312,7 @@ function NoWebGL(): React.ReactNode {
 }
 
 function readDebugFlag(): boolean {
-  return new URLSearchParams(window.location.search).has('debug');
+  return new URLSearchParams(window.location.search).has("debug");
 }
 
 export default function VillageScene({
@@ -330,7 +330,7 @@ export default function VillageScene({
   const overlay = useRef<PerfOverlayHandle>(null);
   const quality = useRef<QualityStatus>({ averageFps: null, lowered: false });
   // 로딩 화면 진행: 장면 코드가 붙음
-  useEffect((): void => emitSceneStage('mounted'), []);
+  useEffect((): void => emitSceneStage("mounted"), []);
 
   return (
     <>
@@ -339,7 +339,7 @@ export default function VillageScene({
         dpr={initialDpr}
         linear
         flat
-        gl={{ antialias: true, powerPreference: 'default' }}
+        gl={{ antialias: true, powerPreference: "default" }}
         camera={{
           fov: 55,
           near: 0.1,
@@ -347,13 +347,13 @@ export default function VillageScene({
           position: [CAMERA_POSITION.x, CAMERA_POSITION.y, CAMERA_POSITION.z],
         }}
         fallback={<NoWebGL />}
-        onCreated={(): void => emitSceneStage('drawing')}
+        onCreated={(): void => emitSceneStage("drawing")}
       >
         <FirstFrames />
         <fog attach="fog" args={[FOG, 30, 110]} />
         {/* three.js 조명은 물리 단위라 세기가 약 1/π로 들어감 → 예전 0.9는 언덕이 거의 검게 나왔다 */}
         {/* 거의 흰 하늘빛 + 앞 오른쪽에서 오는 주황 새벽빛 — 눈은 희게, 돌은 회색으로 (예전 라벤더빛 조명은 모든 걸 보라로 물들였다) */}
-        <hemisphereLight args={['#e2e4ff', '#5d5878', 2.4]} />
+        <hemisphereLight args={["#e2e4ff", "#5d5878", 2.4]} />
         <directionalLight
           color="#ffb27a"
           intensity={1.3}
