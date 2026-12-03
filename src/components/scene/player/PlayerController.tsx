@@ -8,6 +8,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef } from "react";
 import { Vector3, type Group } from "three";
 import { joystickInput } from "@/lib/player/joystickInput";
+import { emitZone, zoneAt, type ZoneId } from "@/lib/player/zones";
 import Character from "../character/Character";
 import { HANBOK_COLORS } from "../character/characterLook";
 import { cameraFovFor } from "../village/camera";
@@ -33,6 +34,8 @@ export default function PlayerController(): React.ReactNode {
   const keys = useRef<Set<string>>(new Set());
   const look = useRef<Vector3>(new Vector3());
   const placed = useRef<boolean>(false);
+  /** 지금 들어와 있는 근접 자리 — 바뀔 때만 화면 버튼에 알림 */
+  const zone = useRef<ZoneId | null>(null);
   /** 화면에 보이는 발 높이 — 계단 한 칸(0.3m)씩 툭툭 튀지 않게 실제 높이를 부드럽게 따라감 */
   const shownY = useRef<number>(spawnPosition().y);
 
@@ -109,6 +112,11 @@ export default function PlayerController(): React.ReactNode {
     speed.current += (Math.min(1, moved) - speed.current) * Math.min(1, dt * 12);
 
     const p = pos.current;
+    const nextZone = zoneAt(p.x, p.z);
+    if (nextZone !== zone.current) {
+      zone.current = nextZone;
+      emitZone(nextZone);
+    }
     shownY.current += (p.y - shownY.current) * Math.min(1, dt * 14);
     if (body.current) {
       body.current.position.set(p.x, shownY.current, p.z);

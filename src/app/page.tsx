@@ -1,5 +1,6 @@
 import FeedbackButton from "@/components/FeedbackButton";
 import Joystick from "@/components/player/Joystick";
+import ProximityActions from "@/components/player/ProximityActions";
 import SceneLoader from "@/components/scene/SceneLoader";
 import MyWishes from "@/components/wish/MyWishes";
 import WishCard from "@/components/wish/WishCard";
@@ -42,6 +43,9 @@ export default async function Home(): Promise<React.ReactNode> {
 
       {/* 폰 조이스틱 (왼쪽 아래, 터치 화면에서만) */}
       <Joystick />
+
+      {/* 가까이 가면 뜨는 버튼 ([소원 날리기] · [소원 띄우기]) */}
+      <ProximityActions />
 
       <WishComposer />
       <WishCard />

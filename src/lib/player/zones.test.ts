@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { RIVER_SIGN } from "../../components/scene/village/riverLanternLayout";
+import { SKY_DECK, STEP, deckEntranceAngle, deckStairsLength } from "../../components/scene/village/places";
+import { PLAZA } from "../../components/scene/village/ground";
+import { zoneAt } from "./zones";
+
+describe("가까이 가면 버튼 뜨는 자리", () => {
+  it("소원등 광장 위", () => {
+    expect(zoneAt(SKY_DECK.center[0], SKY_DECK.center[1])).toBe("deck");
+  });
+
+  it("계단은 아래에서 두 번째 칸부터 뜨고, 맨 아랫단·계단 앞 바닥에선 안 뜸", () => {
+    const a = deckEntranceAngle();
+    const at = (along: number): ReturnType<typeof zoneAt> =>
+      zoneAt(SKY_DECK.center[0] + Math.cos(a) * along, SKY_DECK.center[1] + Math.sin(a) * along);
+    const stairsTop = SKY_DECK.radius - 0.1;
+    expect(at(stairsTop + deckStairsLength() - STEP.depth * 1.5)).toBe("deck"); // 두 번째 칸
+    expect(at(stairsTop + deckStairsLength() - STEP.depth * 0.5)).toBeNull(); // 맨 아랫단
+    expect(at(stairsTop + deckStairsLength() + 0.8)).toBeNull(); // 계단 앞 바닥
+  });
+
+  it("강가 팻말 앞", () => {
+    expect(zoneAt(RIVER_SIGN.position[0], RIVER_SIGN.position[1] + 1.5)).toBe("river");
+  });
+
+  it("돌 광장 가운데(처음 자리)에선 버튼 없음", () => {
+    expect(zoneAt(PLAZA.center[0], PLAZA.center[1])).toBeNull();
+  });
+});
