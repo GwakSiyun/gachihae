@@ -8,6 +8,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AddEquation, Color, CustomBlending, Object3D, OneFactor, Vector3, ZeroFactor, type InstancedMesh } from "three";
 import { readHidden } from "@/lib/wishes/hiddenWishes";
+import { setLanternHover } from "@/lib/wishes/lanternCursor";
 import { isTap, pickNearest, type ScreenPoint } from "@/lib/wishes/pickLantern";
 import { LANTERN_COLOR_INFO } from "@/lib/wishes/lanternColors";
 import type { PublicWish } from "@/lib/wishes/types";
@@ -189,7 +190,7 @@ export default function SkyLanterns({ wishes }: { wishes: PublicWish[] }): React
     // PC 마우스: 등불 위에 올리면 손가락 커서 (누를 수 있다는 표시)
     const onMove = (e: PointerEvent): void => {
       if (e.pointerType !== "mouse") return;
-      el.style.cursor = idAt(e.clientX, e.clientY) === null ? "" : "pointer";
+      setLanternHover(el, "sky", idAt(e.clientX, e.clientY) !== null);
     };
     el.addEventListener("pointerdown", onDown);
     el.addEventListener("pointerup", onUp);
@@ -198,7 +199,7 @@ export default function SkyLanterns({ wishes }: { wishes: PublicWish[] }): React
       el.removeEventListener("pointerdown", onDown);
       el.removeEventListener("pointerup", onUp);
       el.removeEventListener("pointermove", onMove);
-      el.style.cursor = "";
+      setLanternHover(el, "sky", false);
     };
   }, [gl, camera, items]);
 
