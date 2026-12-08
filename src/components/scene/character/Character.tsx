@@ -21,6 +21,8 @@ import {
   type Group,
   type Mesh,
 } from "three";
+import { emotePose, emoteSeconds, type EmoteId, type EmoteSignal } from "@/lib/emotes/emotes";
+import EmoteHearts from "./EmoteHearts";
 import EatFood, { type FoodKind } from "./EatFood";
 import { type Gender, type HanbokColor, mouthOpen, walkPose } from "./characterLook";
 import { COLLAR_BAND, COLLAR_V, FEMALE_TOP as FEMALE_PROFILE, MALE_TOP as MALE_PROFILE, surfaceBand, type ProfilePoint } from "./jeogoriLayout";
@@ -60,6 +62,9 @@ const HEAD_WIDE = 1.07;
 /** 먹는 자세: 팔을 앞으로 드는 각도(라디안, 아래로 늘어진 팔 기준) · 안쪽으로 모으는 각도 */
 const EAT_ARM_X = -1.75;
 const EAT_ARM_IN = 0.5;
+/** 무릎 꿇을 때 몸이 내려앉는 정도(엉덩이 높이 비율) · 다리가 뒤로 접히는 각도 */
+const KNEEL_DROP = 0.85;
+const KNEEL_LEG_ANGLE = 1.5;
 const MALE = { hipY: 0.28, torsoY: 0.24, torsoTop: 0.61 };
 const FEMALE = { hipY: 0.2, torsoY: 0.44, torsoTop: 0.62, skirtY: 0.02 };
 
@@ -124,6 +129,8 @@ interface CharacterProps {
   eating?: boolean;
   /** 먹는 음식 — 만두(기본) · 떡국 */
   food?: FoodKind;
+  /** 인사·하트·절 신호 — 매 프레임 읽음(다시 그리지 않음). key 가 바뀌면 처음부터. 걷기 시작하면 멈춤 */
+  emoteRef?: RefObject<EmoteSignal | null>;
 }
 
 /** 머리카락 — 이마 위로 덮는 반구 + 남자 귀밑머리 / 여자 옆머리·쪽머리·긴 비녀(양끝 구슬) */
@@ -354,6 +361,7 @@ export default function Character({
   timeOffset = 0,
   eating = false,
   food = "mandu",
+  emoteRef,
 }: CharacterProps): React.ReactNode {
   const body = useRef<Group>(null);
   const leftLeg = useRef<Group>(null);
@@ -365,6 +373,12 @@ export default function Character({
   const foodGroup = useRef<Group>(null);
   /** 0(평소)~1(먹는 자세) — 팔이 부드럽게 올라가고 내려가게 */
   const eatBlend = useRef<number>(0);
+  /** 이모트: 마지막으로 본 신호 key · 시작 시각 · 종류 · 하트 진행(초, 하트 아닐 땐 −1) */
+  const emoteKey = useRef<number | null>(null);
+  const emoteStart = useRef<number | null>(null);
+  const emoteId = useRef<EmoteId | null>(null);
+  const heartTime = useRef<number>(-1);
+  const male = gender === "male";
 
   useFrame(({ clock }, delta): void => {
     const time = clock.elapsedTime + timeOffset;
@@ -392,12 +406,66 @@ export default function Character({
       rightArm.current.rotation.z = EAT_ARM_IN * b;
     }
     if (foodGroup.current) foodGroup.current.visible = b > 0.6;
+
+    // 이모트 — 먹는 중엔 안 함, 걷기 시작하면 끝, 정해진 시간이 지나면 끝
+    const signal = emoteRef?.current ?? null;
+    // 처음 그릴 때 이미 있던 신호(다시 그려져 생긴 옛 이모트)는 재생하지 않고 본 것으로만 표시
+    if (emoteKey.current === null) emoteKey.current = signal?.key ?? 0;
+    if (signal && signal.key !== emoteKey.current) {
+      emoteKey.current = signal.key;
+      emoteStart.current = clock.elapsedTime;
+      emoteId.current = signal.id;
+    }
+    let lean = 0;
+    let kneel = 0;
+    let hop = 0;
+    heartTime.current = -1;
+    const id = emoteId.current;
+    if (emoteStart.current !== null && id) {
+      const t = clock.elapsedTime - emoteStart.current;
+      const walking = (speedRef ? speedRef.current : speed) > 0.3;
+      if (eating || walking || t > emoteSeconds(id)) {
+        emoteStart.current = null;
+      } else {
+        const p = emotePose(id, t);
+        const mix = (cur: number, target: number): number => cur + (target - cur) * p.weight;
+        if (p.leftArm && leftArm.current) {
+          leftArm.current.rotation.x = mix(leftArm.current.rotation.x, p.leftArm.x);
+          leftArm.current.rotation.z = mix(leftArm.current.rotation.z, p.leftArm.z);
+        }
+        if (p.rightArm && rightArm.current) {
+          rightArm.current.rotation.x = mix(rightArm.current.rotation.x, p.rightArm.x);
+          rightArm.current.rotation.z = mix(rightArm.current.rotation.z, p.rightArm.z);
+        }
+        lean = p.lean;
+        kneel = p.kneel;
+        hop = p.hop;
+        if (id === "heart") heartTime.current = t;
+      }
+    }
+    // 큰절 — 무릎 꿇으면(kneel) 몸이 내려앉고 다리가 뒤로 접힘, 허리 숙이기(lean)는 엉덩이를 축으로 앞으로 기울임.
+    // 다리는 몸이 기운 만큼 반대로 돌려 세상 기준 같은 방향(서 있을 땐 수직, 꿇을 땐 뒤로 눕힘)을 유지
+    if (body.current) {
+      const hip = male ? MALE.hipY : FEMALE.hipY;
+      body.current.rotation.x = lean;
+      body.current.position.y = pose.bob + hop + hip * (1 - Math.cos(lean)) - hip * KNEEL_DROP * kneel;
+      body.current.position.z = -hip * Math.sin(lean);
+    }
+    const fold = kneel * KNEEL_LEG_ANGLE - lean;
+    if (leftLeg.current) leftLeg.current.rotation.x = (male ? pose.leg * (1 - kneel) : 0) + fold;
+    if (rightLeg.current) rightLeg.current.rotation.x = (male ? -pose.leg * (1 - kneel) : 0) + fold;
     // 치마는 허리(위끝)를 축으로 밑단만 살랑 — 밑단을 축으로 돌리면 허리가 씰룩씰룩 흔들려 보임
-    if (skirt.current) skirt.current.rotation.z = pose.sway * 0.35;
+    if (skirt.current) {
+      skirt.current.rotation.z = pose.sway * 0.35;
+      // 무릎 꿇어 앉을 땐 치마 밑단이 땅에 박히지 않게 — 허리가 내려앉은 만큼 세로로 납작해지고 옆으로 퍼져 바닥에 깔림
+      const drop = FEMALE.hipY * KNEEL_DROP * kneel;
+      const k = (SKIRT_HEIGHT - drop) / SKIRT_HEIGHT;
+      const spread = 1 + (1 - k) * 0.5;
+      skirt.current.scale.set(spread, k, spread);
+    }
     if (mouth.current) mouth.current.scale.y = MOUTH_CLOSED + open * 0.9;
   });
 
-  const male = gender === "male";
   const torsoTop = male ? MALE.torsoTop : FEMALE.torsoTop;
   const hipY = male ? MALE.hipY : FEMALE.hipY;
   // 머리를 몸에 조금 묻어(8cm) 둥둥 떠 보이지 않게 — 턱 밑은 짧고 굵은 목으로 이음
@@ -499,6 +567,7 @@ export default function Character({
           <EatFood kind={food} eating={eating} />
         </group>
         <Head y={headY} gender={gender} accent={color.accent} mouthRef={mouth} />
+        <EmoteHearts timeRef={heartTime} baseY={headY + HEAD_R + 0.1} />
       </group>
     </group>
   );

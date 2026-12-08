@@ -8,6 +8,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import { Vector3, type Group } from "three";
+import { selfEmote } from "@/lib/emotes/emoteState";
 import { onCookingEat, type EatFoodId } from "@/lib/cooking/cookingEvents";
 import { joystickInput } from "@/lib/player/joystickInput";
 import { playerState } from "@/lib/player/playerState";
@@ -223,7 +224,7 @@ export default function PlayerController(): React.ReactNode {
       {/* 마을(보신각·석등)에 비해 작아 보여서 1.35배 (키 약 1.55m) */}
       <group scale={PLAYER_SCALE}>
         {/* 온보딩에서 고른 성별 · 처음 랜덤으로 정해진 한복 색 (정하기 전엔 남자·첫 색) */}
-        <Character eating={eating} food={food} gender={profile?.gender ?? "male"} color={hanbokColorById(profile?.colorId ?? "")} speedRef={speed} />
+        <Character eating={eating} food={food} emoteRef={selfEmote} gender={profile?.gender ?? "male"} color={hanbokColorById(profile?.colorId ?? "")} speedRef={speed} />
       </group>
     </group>
   );

@@ -1,6 +1,7 @@
 // 같은 마을에 있는 다른 사람들 — 순수 로직 (받은 값 검사 · 부드럽게 따라가기 · 저장소). Ably 연결은 connection.ts.
 // 위치처럼 매 프레임 쓰는 값은 React 상태가 아니라 이 저장소 객체를 3D 장면이 직접 읽는다. 사람이 들고 나는 것만 React 에 알림.
 import { hanbokColorById, isGender, type Gender } from "../../components/scene/character/characterLook";
+import { emoteCoolingDown, type EmoteId, type EmoteSignal } from "../emotes/emotes";
 import { NICKNAME_MAX } from "../player/profile";
 
 export interface PeerProfile {
@@ -29,6 +30,10 @@ export interface Peer {
   targetX: number;
   targetZ: number;
   targetFacing: number;
+  /** 마지막으로 받은 이모트 신호 (key 가 바뀌면 처음부터 다시) — 3D 가 매 프레임 읽음 */
+  emote: EmoteSignal | null;
+  /** 마지막 이모트를 받은 시각(ms) — 받는 쪽 도배 방지 */
+  emoteAt: number | null;
   /** 위치를 한 번이라도 받았는지 — 받기 전엔 그리지 않음 (엉뚱한 자리에 서 있지 않게) */
   placed: boolean;
 }
@@ -115,7 +120,7 @@ export function upsertPeer(id: string, profile: PeerProfile): void {
     if (!same) notify();
     return;
   }
-  peers.set(id, { id, profile, x: 0, z: 0, facing: 0, speed: 0, targetX: 0, targetZ: 0, targetFacing: 0, placed: false });
+  peers.set(id, { id, profile, x: 0, z: 0, facing: 0, speed: 0, targetX: 0, targetZ: 0, targetFacing: 0, emote: null, emoteAt: null, placed: false });
   notify();
 }
 
@@ -131,6 +136,15 @@ export function applyPose(id: string, pose: PeerPose): void {
     peer.facing = pose.facing;
     peer.placed = true;
   }
+}
+
+/** 다른 사람의 이모트 — 쿨타임 안에 또 오면 무시(도배 방지). 반영했으면 true */
+export function applyEmote(id: string, emote: EmoteId, now: number = Date.now()): boolean {
+  const peer = peers.get(id);
+  if (!peer || emoteCoolingDown(peer.emoteAt, now)) return false;
+  peer.emoteAt = now;
+  peer.emote = { id: emote, key: (peer.emote?.key ?? 0) + 1 };
+  return true;
 }
 
 export function removePeer(id: string): void {

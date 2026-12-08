@@ -4,6 +4,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { CanvasTexture, LinearFilter, type Group } from "three";
+import type { EmoteSignal } from "@/lib/emotes/emotes";
 import { getPeer, getPeerRoster, getServerPeerRoster, stepPeer, subscribePeers, type Peer } from "@/lib/realtime/peers";
 import Character from "../character/Character";
 import { hanbokColorById } from "../character/characterLook";
@@ -58,6 +59,7 @@ function RemotePlayer({ peer }: { peer: Peer }): React.ReactNode {
   const body = useRef<Group>(null);
   const speed = useRef<number>(0);
   const shownY = useRef<number>(0);
+  const emote = useRef<EmoteSignal | null>(null);
 
   useFrame((_, rawDelta): void => {
     const live = getPeer(peer.id);
@@ -71,12 +73,13 @@ function RemotePlayer({ peer }: { peer: Peer }): React.ReactNode {
     g.position.set(live.x, shownY.current, live.z);
     g.rotation.y = live.facing;
     speed.current = live.speed;
+    emote.current = live.emote;
   });
 
   return (
     <group ref={body} visible={false}>
       <group scale={PLAYER_SCALE}>
-        <Character gender={peer.profile.gender} color={hanbokColorById(peer.profile.colorId)} speedRef={speed} />
+        <Character gender={peer.profile.gender} color={hanbokColorById(peer.profile.colorId)} speedRef={speed} emoteRef={emote} />
       </group>
       <NameTag name={peer.profile.name} />
     </group>

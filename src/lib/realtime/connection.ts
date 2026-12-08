@@ -1,9 +1,11 @@
 // 마을 실시간 연결 (Ably) — 내 위치를 보내고 다른 사람 위치·이름을 받는다. 브라우저 전용.
 // 접속 토큰은 /api/ably-token 에서 받는다(비밀 키는 서버에만). 토큰을 못 받으면(키 미설정·오프라인) 조용히 혼자 있는 마을로 둔다.
 import type { Message, PresenceMessage, PubSubClient, RealtimeChannel } from "@ably/pubsub-device";
+import { setEmoteSender } from "../emotes/emoteState";
+import { parseEmote } from "../emotes/emotes";
 import { playerState } from "../player/playerState";
 import type { PlayerProfile } from "../player/profile";
-import { applyPose, clearPeers, parsePeerProfile, parsePose, removePeer, upsertPeer } from "./peers";
+import { applyEmote, applyPose, clearPeers, parsePeerProfile, parsePose, removePeer, upsertPeer } from "./peers";
 
 export const VILLAGE_CHANNEL = "village";
 /** 위치를 보내는 간격(ms) — 움직일 때만 */
@@ -45,12 +47,23 @@ export function connectVillage(profile: PlayerProfile): () => void {
       if (pose) applyPose(m.clientId, pose);
     };
 
+    const onEmote = (m: Message): void => {
+      if (!m.clientId || m.clientId === selfId()) return;
+      const emote = parseEmote(m.data);
+      if (emote) applyEmote(m.clientId, emote);
+    };
+
     await channel.subscribe("pos", onPos);
+    await channel.subscribe("emote", onEmote);
     await channel.presence.subscribe(onPresence);
     if (closed) return;
     await channel.presence.enter(profileData(profile));
     const members = await channel.presence.get();
     members.forEach(onPresence);
+
+    setEmoteSender((id): void => {
+      if (channel.state === "attached") void channel.publish("emote", { e: id });
+    });
 
     let lastSent = { x: Number.NaN, z: Number.NaN, f: Number.NaN };
     let lastAt = 0;
@@ -75,6 +88,7 @@ export function connectVillage(profile: PlayerProfile): () => void {
   return (): void => {
     closed = true;
     if (timer) clearInterval(timer);
+    setEmoteSender(null);
     clearPeers();
     try {
       client?.close();

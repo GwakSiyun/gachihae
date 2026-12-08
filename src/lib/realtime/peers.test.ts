@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { applyPose, clearPeers, getPeer, getPeerRoster, parsePeerProfile, parsePose, removePeer, stepPeer, upsertPeer, type Peer } from "./peers";
+import { applyEmote, applyPose, clearPeers, getPeer, getPeerRoster, parsePeerProfile, parsePose, removePeer, stepPeer, upsertPeer, type Peer } from "./peers";
 
 const profile = { name: "곽시윤", gender: "male", colorId: "" } as const;
 
@@ -21,7 +21,7 @@ describe("받은 값 검사", () => {
 });
 
 describe("부드럽게 따라가기", () => {
-  const base = (): Peer => ({ id: "a", profile, x: 0, z: 0, facing: 0, speed: 0, targetX: 2, targetZ: 0, targetFacing: 0, placed: true });
+  const base = (): Peer => ({ id: "a", profile, x: 0, z: 0, facing: 0, speed: 0, targetX: 2, targetZ: 0, targetFacing: 0, emote: null, emoteAt: null, placed: true });
 
   it("목표 쪽으로 다가가고 걷는 빠르기가 생김", () => {
     const p = base();
@@ -77,5 +77,20 @@ describe("저장소", () => {
     expect(getPeerRoster()).toBe(before);
     removePeer("a");
     expect(getPeerRoster()).toHaveLength(0);
+  });
+});
+
+describe("다른 사람의 이모트", () => {
+  beforeEach(() => clearPeers());
+
+  it("모르는 사람의 이모트는 무시, 아는 사람은 반영하고 쿨타임 안 연타는 무시", () => {
+    expect(applyEmote("a", "wave", 1000)).toBe(false);
+    upsertPeer("a", profile);
+    expect(applyEmote("a", "wave", 1000)).toBe(true);
+    expect(getPeer("a")?.emote).toEqual({ id: "wave", key: 1 });
+    expect(applyEmote("a", "heart", 1200)).toBe(false);
+    expect(getPeer("a")?.emote?.id).toBe("wave");
+    expect(applyEmote("a", "heart", 3000)).toBe(true);
+    expect(getPeer("a")?.emote).toEqual({ id: "heart", key: 2 });
   });
 });
