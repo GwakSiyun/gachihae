@@ -32,9 +32,14 @@ export function kindInfo(kind: CharmKind): CharmKindInfo {
   return info;
 }
 
-/** 이미지 주소 — 한글 파일 이름이라 인코딩 */
+/** 화면용 가벼운 이미지 주소 (public/charms, 장당 약 30KB — scripts/make-charm-thumbs.mjs 로 만든 webp) */
 export function charmImageSrc(charm: Charm): string {
-  return `/img/${encodeURIComponent(kindInfo(charm.kind).label)}_${charm.number}.png`;
+  return `/charms/${charm.kind}_${charm.number}.webp`;
+}
+
+/** 모든 부적 화면용 이미지 주소 (미리 받아 두기용) */
+export function allCharmImageSrcs(): string[] {
+  return CHARM_KINDS.flatMap((k) => Array.from({ length: CHARMS_PER_KIND }, (_, i) => charmImageSrc({ kind: k.id, number: i + 1 })));
 }
 
 /** 그 종류에서 1장 뽑기. exclude 가 있으면 그 번호는 빼고 (다시 뽑기). rand: 0 이상 1 미만 */
