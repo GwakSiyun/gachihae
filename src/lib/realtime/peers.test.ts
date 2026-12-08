@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { FALLBACK_PEER_NAME, applyEmote, applyPose, clearPeers, getPeer, getPeerRoster, parsePeerProfile, parsePose, removePeer, stepPeer, upsertPeer, type Peer } from "./peers";
+import { FALLBACK_PEER_NAME, INTERP_DELAY_MS, applyEmote, applyPose, clearPeers, getPeer, getPeerRoster, parsePeerProfile, parsePose, poseAt, removePeer, stepPeer, upsertPeer, type Peer, type PoseSnapshot } from "./peers";
 
 const profile = { name: "곽시윤", gender: "male", colorId: "" } as const;
 
@@ -29,39 +29,56 @@ describe("받은 값 검사", () => {
   });
 });
 
-describe("부드럽게 따라가기", () => {
-  const base = (): Peer => ({ id: "a", profile, x: 0, z: 0, facing: 0, speed: 0, targetX: 2, targetZ: 0, targetFacing: 0, emote: null, emoteAt: null, placed: true });
+describe("부드럽게 이어 그리기", () => {
+  const snap = (at: number, x: number, z = 0, facing = 0): PoseSnapshot => ({ at, x, z, facing });
+  const peerWith = (snaps: PoseSnapshot[]): Peer => ({ id: "a", profile, x: 0, z: 0, facing: 0, speed: 0, snaps, emote: null, emoteAt: null, placed: true });
 
-  it("목표 쪽으로 다가가고 걷는 빠르기가 생김", () => {
-    const p = base();
-    stepPeer(p, 1 / 60);
-    expect(p.x).toBeGreaterThan(0);
-    expect(p.x).toBeLessThan(2);
-    expect(p.speed).toBeGreaterThan(0);
+  it("지연만큼 과거 시각의 앞뒤 두 위치 사이를 일정하게 이음 (순간이동·멈칫 없이)", () => {
+    const snaps = [snap(1000, 0), snap(1200, 1), snap(1400, 2)];
+    // 지금이 1000+지연 → 첫 위치, 1100+지연 → 첫·둘째 한가운데 …
+    expect(poseAt(snaps, 1000 + INTERP_DELAY_MS)?.x).toBeCloseTo(0, 6);
+    expect(poseAt(snaps, 1100 + INTERP_DELAY_MS)?.x).toBeCloseTo(0.5, 6);
+    expect(poseAt(snaps, 1200 + INTERP_DELAY_MS)?.x).toBeCloseTo(1, 6);
+    expect(poseAt(snaps, 1300 + INTERP_DELAY_MS)?.x).toBeCloseTo(1.5, 6);
   });
 
-  it("오래 두면 목표에 붙고 서 있게 됨", () => {
-    const p = base();
-    for (let i = 0; i < 300; i++) stepPeer(p, 1 / 60);
-    expect(p.x).toBeCloseTo(2, 1);
-    expect(p.speed).toBeLessThan(0.05);
+  it("같은 간격으로 걸으면 매 프레임 같은 거리씩 움직임 (뿅뿅 아님)", () => {
+    const snaps = [snap(0, 0), snap(200, 0.6), snap(400, 1.2), snap(600, 1.8)];
+    const xs = [0, 1, 2, 3, 4, 5].map((i) => poseAt(snaps, INTERP_DELAY_MS + 100 + i * 50)?.x ?? NaN);
+    const steps = xs.slice(1).map((x, i) => x - (xs[i] ?? 0));
+    for (const d of steps) expect(d).toBeCloseTo(0.15, 6);
   });
 
-  it("너무 멀면 바로 옮김", () => {
-    const p = { ...base(), targetX: 50 };
-    stepPeer(p, 1 / 60);
-    expect(p.x).toBe(50);
+  it("새 위치가 아직 안 왔으면(멈춤·지연) 마지막 위치에 서 있음, 너무 오래된 때는 첫 위치", () => {
+    const snaps = [snap(1000, 0), snap(1200, 1)];
+    expect(poseAt(snaps, 5000)?.x).toBe(1);
+    expect(poseAt(snaps, 0)?.x).toBe(0);
+    expect(poseAt([], 1000)).toBeNull();
+  });
+
+  it("멀리 떨어진 두 위치 사이는 이어 그리지 않고 바로 옮김", () => {
+    const snaps = [snap(1000, 0), snap(1200, 50)];
+    expect(poseAt(snaps, 1100 + INTERP_DELAY_MS)?.x).toBe(50);
   });
 
   it("방향은 가까운 쪽으로 돈다 (−π↔π 경계)", () => {
-    const p = { ...base(), facing: Math.PI - 0.1, targetFacing: -Math.PI + 0.1, targetX: 0 };
-    stepPeer(p, 1 / 60);
-    expect(Math.abs(p.facing - (Math.PI - 0.1))).toBeLessThan(0.2);
+    const snaps = [snap(1000, 0, 0, Math.PI - 0.1), snap(1200, 0, 0, -Math.PI + 0.1)];
+    const mid = poseAt(snaps, 1100 + INTERP_DELAY_MS)?.facing ?? 0;
+    expect(Math.abs(Math.abs(mid) - Math.PI)).toBeLessThan(0.01);
+  });
+
+  it("걷는 빠르기: 움직이면 생기고 멈추면 0으로", () => {
+    const p = peerWith([snap(0, 0), snap(1000, 3.2)]);
+    stepPeer(p, 1 / 60, INTERP_DELAY_MS + 100);
+    stepPeer(p, 1 / 60, INTERP_DELAY_MS + 116);
+    expect(p.speed).toBeGreaterThan(0);
+    for (let i = 0; i < 60; i++) stepPeer(p, 1 / 60, 20000);
+    expect(p.speed).toBeLessThan(0.05);
   });
 
   it("아직 위치를 못 받았으면 움직이지 않음", () => {
-    const p = { ...base(), placed: false };
-    stepPeer(p, 1 / 60);
+    const p = { ...peerWith([snap(0, 5)]), placed: false };
+    stepPeer(p, 1 / 60, 5000);
     expect(p.x).toBe(0);
   });
 });

@@ -8,8 +8,8 @@ import type { PlayerProfile } from "../player/profile";
 import { applyEmote, applyPose, clearPeers, parsePeerProfile, parsePose, removePeer, upsertPeer } from "./peers";
 
 export const VILLAGE_CHANNEL = "village";
-/** 위치를 보내는 간격(ms) — 움직일 때만 */
-const SEND_INTERVAL_MS = 250;
+/** 위치를 보내는 간격(ms) — 움직일 때만. 받는 쪽은 INTERP_DELAY_MS 늦게 이어 그려서 이 간격이어도 부드러움 */
+const SEND_INTERVAL_MS = 200;
 /** 안 움직여도 이 간격마다 한 번은 보냄 (막 들어온 사람이 내 자리를 알 수 있게) */
 const HEARTBEAT_MS = 4000;
 /** 이만큼 안 움직였으면 가만히 서 있는 것 */
