@@ -36,3 +36,12 @@ describe("보신각 종 앞", () => {
     expect(zoneAt(bx, bz + BELL_TERRACE.front + 3)).toBeNull();
   });
 });
+
+describe("부적 상점 앞", () => {
+  it("카운터 앞 돌길은 [부적 받기], 먼 곳·돌 광장 가운데는 아님", async () => {
+    const { CHARM_SHOP, charmShopFrontX } = await import("../../components/scene/village/places");
+    expect(zoneAt(charmShopFrontX() + 1, CHARM_SHOP.center[1])).toBe("charm");
+    expect(zoneAt(charmShopFrontX() + 5, CHARM_SHOP.center[1])).toBeNull();
+    expect(zoneAt(PLAZA.center[0], PLAZA.center[1])).toBeNull();
+  });
+});

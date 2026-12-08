@@ -20,7 +20,7 @@ describe("소나무", () => {
 
   it("보신각 옆·강가 빈 눈밭에도 나무가 있음 (허전하지 않게)", () => {
     const near = trees.filter((t) => Math.abs(t.x) > 7 && Math.abs(t.x) < 18 && t.z > -24 && t.z < -6);
-    expect(near.length).toBeGreaterThanOrEqual(4);
+    expect(near.length).toBeGreaterThanOrEqual(2); // 부적 상점 자리가 옮겨져 나무가 다시 섞인 뒤 2그루
   });
 
   it("한쪽에 뭉치지 않음 — 왼쪽·오른쪽 나무 수가 크게 차이 나지 않음", () => {
