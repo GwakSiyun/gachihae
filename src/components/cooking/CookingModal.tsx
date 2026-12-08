@@ -1,9 +1,9 @@
 "use client";
 
 // 포장마차 앞 [만들기]가 여는 창 — ① 무엇을 만들까요(만두 · 떡국) → ② 미니 게임.
-// 창을 닫으면 게임은 처음 상태로 사라진다. (끝 화면 [먹기]의 캐릭터 먹는 동작은 다음 PR — 지금은 문구만)
+// 창을 닫으면 게임은 처음 상태로 사라진다. 끝 화면 [먹기]를 누르면 창이 닫히고 마을의 캐릭터가 먹는다.
 import { useEffect, useState } from "react";
-import { onCookingOpen } from "@/lib/cooking/cookingEvents";
+import { emitCookingEat, onCookingOpen } from "@/lib/cooking/cookingEvents";
 import type { RecipeId } from "@/lib/cooking/steps";
 import CookingGame from "./CookingGame";
 
@@ -27,6 +27,10 @@ export default function CookingModal(): React.ReactNode {
 
   if (!open) return null;
   const close = (): void => setOpen(false);
+  const eat = (): void => {
+    setOpen(false);
+    if (recipe) emitCookingEat(recipe);
+  };
 
   return (
     <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/45 px-4" onClick={close}>
@@ -40,7 +44,7 @@ export default function CookingModal(): React.ReactNode {
           ×
         </button>
         {recipe ? (
-          <CookingGame key={recipe} recipe={recipe} />
+          <CookingGame key={recipe} recipe={recipe} onEat={eat} />
         ) : (
           <div className="space-y-4 rounded-3xl bg-[#1c1a33]/95 px-5 py-5 text-ink shadow-2xl ring-1 ring-white/10">
             <h2 className="pr-8 text-lg font-bold">무엇을 만들까요?</h2>

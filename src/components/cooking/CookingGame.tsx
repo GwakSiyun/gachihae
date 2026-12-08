@@ -101,7 +101,6 @@ export default function CookingGame({ recipe, onEat }: CookingGameProps): React.
             <button
               type="button"
               onClick={(): void => {
-                // ⚠️ 캐릭터 먹는 동작은 아직 마을에 연결 전 — 지금은 문구만 바뀜
                 setMessage("냠냠! 맛있어요");
                 onEat?.();
               }}

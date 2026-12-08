@@ -4,7 +4,7 @@
 // 2등신: 머리가 키의 절반쯤(살짝 옆으로 넓게), 목 없이 몸에 바로 얹힘. 몸·팔다리는 짧고 날씬하게(빵빵하지 않게).
 // 어깨·치마·소매는 곡선(회전체·캡슐)으로.
 // 색은 살짝 스스로 빛나게(emissive) 해서 아래쪽 그림자가 검게 죽지 않고 포근하게 보이게 한다.
-// 걷기: speed 0(서 있음)~1. 먹기: eating 이면 양손으로 만두를 입 앞에 들고 입을 오물오물.
+// 걷기: speed 0(서 있음)~1. 먹기: eating 이면 양손으로 만두(또는 떡국 그릇)를 입 앞에 들고 입을 오물오물.
 // 움직임은 useFrame 에서 ref 로만 바꾼다 (다시 그리기 없음).
 import { useFrame } from "@react-three/fiber";
 import { useRef, type RefObject } from "react";
@@ -21,6 +21,7 @@ import {
   type Group,
   type Mesh,
 } from "three";
+import EatFood, { type FoodKind } from "./EatFood";
 import { type Gender, type HanbokColor, mouthOpen, walkPose } from "./characterLook";
 import { COLLAR_BAND, COLLAR_V, FEMALE_TOP as FEMALE_PROFILE, MALE_TOP as MALE_PROFILE, surfaceBand, type ProfilePoint } from "./jeogoriLayout";
 
@@ -33,7 +34,6 @@ const SHOE_MALE = "#3b3340"; // 검은 신 — 흰 눈 위에서 발이 묻히�
 const MOUTH_INSIDE = "#a8434f";
 /** 입 다물었을 때 세로 크기 (가는 선) */
 const MOUTH_CLOSED = 0.28;
-const DUMPLING = "#fbf6ec";
 
 /** 색 칠하기 — 그림자 쪽도 너무 어둡지 않게 자기 색으로 살짝 밝힘 */
 function Soft({ color, glow = 0.3 }: { color: string; glow?: number }): React.ReactNode {
@@ -122,6 +122,8 @@ interface CharacterProps {
   timeOffset?: number;
   /** 떡국·만두 먹는 중 — 입을 오물오물 */
   eating?: boolean;
+  /** 먹는 음식 — 만두(기본) · 떡국 */
+  food?: FoodKind;
 }
 
 /** 머리카락 — 이마 위로 덮는 반구 + 남자 귀밑머리 / 여자 옆머리·쪽머리·긴 비녀(양끝 구슬) */
@@ -351,6 +353,7 @@ export default function Character({
   rotationY = 0,
   timeOffset = 0,
   eating = false,
+  food = "mandu",
 }: CharacterProps): React.ReactNode {
   const body = useRef<Group>(null);
   const leftLeg = useRef<Group>(null);
@@ -359,7 +362,7 @@ export default function Character({
   const rightArm = useRef<Group>(null);
   const skirt = useRef<Group>(null);
   const mouth = useRef<Mesh>(null);
-  const food = useRef<Group>(null);
+  const foodGroup = useRef<Group>(null);
   /** 0(평소)~1(먹는 자세) — 팔이 부드럽게 올라가고 내려가게 */
   const eatBlend = useRef<number>(0);
 
@@ -388,7 +391,7 @@ export default function Character({
       rightArm.current.rotation.x = -pose.arm * (1 - b) + lift * b;
       rightArm.current.rotation.z = EAT_ARM_IN * b;
     }
-    if (food.current) food.current.visible = b > 0.6;
+    if (foodGroup.current) foodGroup.current.visible = b > 0.6;
     // 치마는 허리(위끝)를 축으로 밑단만 살랑 — 밑단을 축으로 돌리면 허리가 씰룩씰룩 흔들려 보임
     if (skirt.current) skirt.current.rotation.z = pose.sway * 0.35;
     if (mouth.current) mouth.current.scale.y = MOUTH_CLOSED + open * 0.9;
@@ -490,13 +493,10 @@ export default function Character({
           </group>
         ))}
 
-        {/* 먹는 중 양손에 든 만두 (손이 다 올라왔을 때만 보임) */}
+        {/* 먹는 중 양손에 든 음식 (손이 다 올라왔을 때만 보임) */}
         {/* 팔이 짧아 입까지는 안 닿으니 턱 바로 앞에 들고 먹음 */}
-        <group ref={food} position={[0, torsoTop - 0.01, 0.26]} visible={false}>
-          <mesh scale={[1.25, 0.8, 1]}>
-            <sphereGeometry args={[0.065, 14, 10]} />
-            <Soft color={DUMPLING} glow={0.25} />
-          </mesh>
+        <group ref={foodGroup} position={[0, torsoTop - 0.01, 0.26]} visible={false}>
+          <EatFood kind={food} eating={eating} />
         </group>
         <Head y={headY} gender={gender} accent={color.accent} mouthRef={mouth} />
       </group>

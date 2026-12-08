@@ -6,8 +6,9 @@
 // 확대·축소: 마우스 휠 / 두 손가락 벌리기·모으기 (2.5 ~ 12m).
 // 매 프레임 바뀌는 값(위치·각도·빠르기)은 ref 로만 — 다시 그리기 없음.
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Vector3, type Group } from "three";
+import { onCookingEat, type EatFoodId } from "@/lib/cooking/cookingEvents";
 import { joystickInput } from "@/lib/player/joystickInput";
 import { playerState } from "@/lib/player/playerState";
 import { emitZone, zoneAt, type ZoneId } from "@/lib/player/zones";
@@ -29,6 +30,9 @@ import {
   zoomByTouchpad,
   zoomByWheel,
 } from "./followCamera";
+
+/** [먹기] 뒤 먹는 동작을 보여 주는 시간(ms) */
+const EAT_MS = 4000;
 
 /** 캐릭터 크기 배율 */
 const PLAYER_SCALE = 1.35;
@@ -56,6 +60,27 @@ export default function PlayerController(): React.ReactNode {
   const zone = useRef<ZoneId | null>(null);
   /** 화면에 보이는 발 높이 — 계단 한 칸(0.3m)씩 툭툭 튀지 않게 실제 높이를 부드럽게 따라감 */
   const shownY = useRef<number>(spawnPosition().y);
+
+  // 먹는 중 — [먹기] 이벤트가 오면 EAT_MS 동안
+  const [eating, setEating] = useState<boolean>(false);
+  const [food, setFood] = useState<EatFoodId>("mandu");
+  const eatingRef = useRef<boolean>(false);
+  useEffect((): void => {
+    eatingRef.current = eating;
+  }, [eating]);
+  useEffect((): (() => void) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = onCookingEat((kind: EatFoodId): void => {
+      setFood(kind);
+      setEating(true);
+      clearTimeout(timer);
+      timer = setTimeout((): void => setEating(false), EAT_MS);
+    });
+    return (): void => {
+      off();
+      clearTimeout(timer);
+    };
+  }, []);
 
   // 키보드
   useEffect((): (() => void) => {
@@ -147,6 +172,14 @@ export default function PlayerController(): React.ReactNode {
       const step = WALK_SPEED * mv.amount * dt;
       pos.current = moveCharacter(before, mv.dx * step, mv.dz * step);
       facing.current = turnToward(facing.current, Math.atan2(mv.dx, mv.dz), TURN_SPEED * dt);
+      if (eatingRef.current) {
+        eatingRef.current = false; // 움직이면 먹기 끝
+        setEating(false);
+      }
+    } else if (eatingRef.current) {
+      // 먹는 동안은 카메라 쪽(가게를 등진 쪽)을 봐서 먹는 모습이 잘 보이게
+      const toCam = Math.atan2(camera.position.x - before.x, camera.position.z - before.z);
+      facing.current = turnToward(facing.current, toCam, TURN_SPEED * dt);
     }
     const moved = Math.hypot(pos.current.x - before.x, pos.current.z - before.z) / Math.max(1e-4, WALK_SPEED * dt);
     speed.current += (Math.min(1, moved) - speed.current) * Math.min(1, dt * 12);
@@ -190,7 +223,7 @@ export default function PlayerController(): React.ReactNode {
       {/* 마을(보신각·석등)에 비해 작아 보여서 1.35배 (키 약 1.55m) */}
       <group scale={PLAYER_SCALE}>
         {/* 온보딩에서 고른 성별 · 처음 랜덤으로 정해진 한복 색 (정하기 전엔 남자·첫 색) */}
-        <Character gender={profile?.gender ?? "male"} color={hanbokColorById(profile?.colorId ?? "")} speedRef={speed} />
+        <Character eating={eating} food={food} gender={profile?.gender ?? "male"} color={hanbokColorById(profile?.colorId ?? "")} speedRef={speed} />
       </group>
     </group>
   );
