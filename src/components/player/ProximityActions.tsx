@@ -67,7 +67,7 @@ export default function ProximityActions(): React.ReactNode {
         <button
           type="button"
           onClick={emitCharmOpen}
-          className={`${buttonBase} bg-[#d9473a] text-white shadow-[0_6px_24px_rgba(217,71,58,0.45)]`}
+          className={`${buttonBase} bg-[#f0b35a] text-[#2a1a06] shadow-[0_6px_24px_rgba(240,179,90,0.45)]`}
         >
           부적 받기
         </button>
