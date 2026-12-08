@@ -55,6 +55,7 @@ export default function CharacterPreviewScene(): React.ReactNode {
   const [colorIndex, setColorIndex] = useState<number>(0);
   const [walking, setWalking] = useState<boolean>(false);
   const [eating, setEating] = useState<boolean>(false);
+  const [food, setFood] = useState<"mandu" | "tteokguk">("mandu");
   const overlay = useRef<PerfOverlayHandle>(null);
   const color = HANBOK_COLORS[colorIndex] ?? HANBOK_COLORS[0];
   const speed = walking ? 1 : 0;
@@ -76,8 +77,8 @@ export default function CharacterPreviewScene(): React.ReactNode {
           <cylinderGeometry args={[4, 4, 0.1, 32]} />
           <meshLambertMaterial color={PALETTE.snowShade} />
         </mesh>
-        <Character gender="male" color={color} speed={speed} eating={eating} position={[-0.5, 0, 0]} />
-        <Character gender="female" color={color} speed={speed} eating={eating} position={[0.5, 0, 0]} timeOffset={0.23} />
+        <Character gender="male" color={color} speed={speed} eating={eating} food={food} position={[-0.5, 0, 0]} />
+        <Character gender="female" color={color} speed={speed} eating={eating} food={food} position={[0.5, 0, 0]} timeOffset={0.23} />
         <DragControls />
         {debug && <PerfProbe target={overlay} />}
       </Canvas>
@@ -92,6 +93,9 @@ export default function CharacterPreviewScene(): React.ReactNode {
         </button>
         <button type="button" className={buttonClass} onClick={(): void => setEating((e) => !e)}>
           {eating ? "그만 먹기" : "먹기"}
+        </button>
+        <button type="button" className={buttonClass} onClick={(): void => setFood((f) => (f === "mandu" ? "tteokguk" : "mandu"))}>
+          {food === "mandu" ? "만두" : "떡국"}
         </button>
       </div>
     </>
