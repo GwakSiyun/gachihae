@@ -7,6 +7,7 @@ import { useMemo } from "react";
 import { PALETTE } from "./palette";
 import { FOOD_SIGN, FOOD_STALL, foodStallPath } from "./places";
 import Signpost from "./Signpost";
+import StonePath from "./StonePath";
 
 const C = {
   pole: "#3a3a44",
@@ -25,7 +26,6 @@ const C = {
 
 const BASE_H = 0.2;
 const POLE_H = 2.6;
-const PATH_Y = 0.04; // 돌길 판 가운데 높이 (다른 돌길과 같게)
 const ROOF_TILT = -0.12; // 앞(+x)이 낮아지는 기울기
 const VALANCE_COUNT = 9;
 
@@ -159,10 +159,7 @@ export default function FoodStall(): React.ReactNode {
           </group>
         ))}
       </group>
-      <mesh position={[path.center[0], PATH_Y, path.center[1]]} rotation={[0, path.rotationY, 0]}>
-        <boxGeometry args={[1.5, 0.06, path.length]} />
-        <meshLambertMaterial color={PALETTE.path} />
-      </mesh>
+      <StonePath center={path.center} rotationY={path.rotationY} width={1.5} length={path.length} seed={23} />
       <Signpost
         title="포장마차"
         sub="만두·떡국을 만들어 먹어요"
