@@ -214,3 +214,16 @@ describe("부적 상점", () => {
     expect(into.x).toBeGreaterThan(charmShopFrontX());
   });
 });
+
+describe("포장마차", () => {
+  it("몸통·카운터 안에는 못 서고, 광장 가운데에서 똑바로 걸어 카운터 앞까지 감", async () => {
+    const { FOOD_STALL, foodStallFrontX } = await import("./places");
+    const [sx, sz] = FOOD_STALL.center;
+    expect(walkHeight(sx, sz)).toBeNull();
+    expect(walkHeight(foodStallFrontX() + 0.2, sz)).toBeNull();
+    const front = walkTo(spawnPosition(), foodStallFrontX() - 1, sz);
+    expect(near(front, foodStallFrontX() - 1, sz, 0.3)).toBe(true);
+    const into = walkTo(front, sx, sz, 300);
+    expect(into.x).toBeLessThan(foodStallFrontX());
+  });
+});
