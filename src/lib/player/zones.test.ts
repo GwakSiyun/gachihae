@@ -45,3 +45,11 @@ describe("부적 상점 앞", () => {
     expect(zoneAt(PLAZA.center[0], PLAZA.center[1])).toBeNull();
   });
 });
+
+describe("포장마차 앞", () => {
+  it("카운터 앞 돌길은 [만들기], 먼 곳은 아님", async () => {
+    const { FOOD_STALL, foodStallFrontX } = await import("../../components/scene/village/places");
+    expect(zoneAt(foodStallFrontX() - 1, FOOD_STALL.center[1])).toBe("food");
+    expect(zoneAt(foodStallFrontX() - 5, FOOD_STALL.center[1])).toBeNull();
+  });
+});

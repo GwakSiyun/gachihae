@@ -5,6 +5,7 @@ import {
   BELL_PLACE,
   BELL_TERRACE,
   CHARM_SIGN,
+  FOOD_SIGN,
   DECK_SIGN,
   RESERVED_SPOTS,
   SKY_DECK,
@@ -12,6 +13,7 @@ import {
   bellDeckPath,
   bellTerraceStairsBottom,
   charmShopPath,
+  foodStallPath,
   deckEntranceAngle,
   deckPath,
   deckStairsLength,
@@ -69,6 +71,8 @@ export function isBlocked(x: number, z: number, margin: number): boolean {
   if (nearPath(x, z, deckPath(), 0.75 + 0.4 + margin)) return true;
   if (nearPath(x, z, bellDeckPath(), BELL_DECK_PATH_HALF + 0.4 + margin)) return true;
   if (nearPath(x, z, charmShopPath(), 0.75 + 0.4 + margin)) return true;
+  if (nearPath(x, z, foodStallPath(), 0.75 + 0.4 + margin)) return true;
+  if (Math.hypot(x - FOOD_SIGN.position[0], z - FOOD_SIGN.position[1]) < FOOD_SIGN.halfWidth + 0.5 + margin) return true;
   if (Math.hypot(x - CHARM_SIGN.position[0], z - CHARM_SIGN.position[1]) < CHARM_SIGN.halfWidth + 0.5 + margin) return true;
   if (Math.hypot(x - DECK_SIGN.position[0], z - DECK_SIGN.position[1]) < DECK_SIGN.halfWidth + 0.5 + margin) return true;
   for (const [rx, rz] of [RESERVED_SPOTS.charmShop, RESERVED_SPOTS.foodStall]) {

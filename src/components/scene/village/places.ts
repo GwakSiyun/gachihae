@@ -41,7 +41,7 @@ export function deckStairsLength(): number {
 /** 나중 버전 자리 (지금은 비워 둠 — 나무·석등도 여기엔 안 놓음) */
 export const RESERVED_SPOTS = {
   charmShop: [-12, 2] as Vec2, // 부적 상점
-  foodStall: [13, 5] as Vec2, // 떡국·만두 (여유 있으면) — 강보다 앞쪽
+  foodStall: [12, 5] as Vec2, // 포장마차 (떡국·만두) — 광장 오른쪽, 강(z≈-1)보다 앞쪽
 };
 
 /**
@@ -74,6 +74,39 @@ export const CHARM_SIGN = {
 /** 돌 광장 가장자리 → 가게 카운터 앞 돌길 — 광장 가운데와 같은 줄을 따라 똑바로. 시작은 광장 돌판 밑으로 0.6m 넣고(모서리가 광장 둘레 밖으로 안 삐져나오게), 끝은 카운터 밑까지 넣어 카운터 앞에 눈 틈이 안 보이게 */
 export function charmShopPath(): PathSegment {
   return pathBetween(PLAZA.center, PLAZA.radius - 0.6, [CHARM_SHOP.center[0] + CHARM_SHOP.halfDepth, CHARM_SHOP.center[1]], 0);
+}
+
+/**
+ * 포장마차(떡국·만두) — 돌 광장 오른쪽 앞, 앞면(카운터)이 -x(광장 쪽)를 봄. 돌길은 가게 앞면에 수직으로 똑바로 온다.
+ * (오른쪽엔 강이 z≈-1 까지 굽어 들어와서 부적 상점처럼 광장 가운데 줄(z=2)에 못 두고 앞쪽 z=5 에 둠)
+ * halfDepth: x 반폭(깊이) · halfWidth: z 반폭(가로) · counter: 앞으로 튀어나온 카운터 깊이
+ */
+export const FOOD_STALL = {
+  center: RESERVED_SPOTS.foodStall,
+  halfDepth: 1.7,
+  halfWidth: 2.3,
+  counter: 0.5,
+};
+
+/** 카운터 앞면 x — 손님이 서는 쪽 (돌길 끝) */
+export function foodStallFrontX(): number {
+  return FOOD_STALL.center[0] - FOOD_STALL.halfDepth - FOOD_STALL.counter;
+}
+
+/** 포장마차 안내 팻말 — 길 시작점 왼쪽(광장에서 가게를 볼 때 왼쪽 = -z), 광장 가장자리 가까이. 오른쪽(+z)엔 광장 석등. 광장 쪽을 봄 */
+export const FOOD_SIGN = {
+  position: [PLAZA.center[0] + PLAZA.radius + 0.7, FOOD_STALL.center[1] - 2.0] as Vec2,
+  rotationY: -Math.PI / 2,
+  halfWidth: 0.875,
+};
+
+/** 돌 광장 가장자리 → 포장마차 카운터 앞 돌길 — x 방향으로 똑바로 (시작은 광장 돌판 밑 0.6m, 끝은 카운터 밑) */
+export function foodStallPath(): PathSegment {
+  const z = FOOD_STALL.center[1];
+  const dz = z - PLAZA.center[1];
+  const startX = PLAZA.center[0] + Math.sqrt(PLAZA.radius * PLAZA.radius - dz * dz) - 0.6;
+  const endX = FOOD_STALL.center[0] - FOOD_STALL.halfDepth;
+  return { center: [(startX + endX) / 2, z], rotationY: Math.PI / 2, length: endX - startX };
 }
 
 /**

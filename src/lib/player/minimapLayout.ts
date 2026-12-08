@@ -26,7 +26,7 @@ export const MAP_NODES: readonly MapNode[] = [
   { id: "deck", label: "소원등", icon: "🏮", col: 2, row: 1, world: SKY_DECK.center, locked: false },
   { id: "plaza", label: "광장", icon: "❄️", col: 1, row: 2, world: [PLAZA.center[0], PLAZA.center[1]], locked: false },
   { id: "charm", label: "부적", icon: "🧧", col: 0, row: 2, world: RESERVED_SPOTS.charmShop, locked: false },
-  { id: "food", label: "떡국", icon: "🥟", col: 2, row: 2, world: RESERVED_SPOTS.foodStall, locked: true },
+  { id: "food", label: "포장마차", icon: "🥟", col: 2, row: 2, world: RESERVED_SPOTS.foodStall, locked: false },
 ];
 
 /** 타일 사이 연결 — 실제 돌길이 있는 곳만 (광장 → 각 장소 · 보신각 ↔ 소원등 광장) */
