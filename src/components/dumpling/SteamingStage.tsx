@@ -5,7 +5,7 @@
 // 김·윤기는 매 프레임 바뀌므로 ref 로 SVG 속성을 직접 고친다 (다른 단계와 같은 방식).
 import { useEffect, useRef } from "react";
 import { BELLY_ARC, FOLD_R, PLEATS, TOP_ARC } from "@/lib/dumpling/foldShape";
-import type { StepPhase } from "@/lib/dumpling/steps";
+import type { StepPhase } from "@/lib/cooking/steps";
 
 interface SteamingStageProps {
   phase: StepPhase;

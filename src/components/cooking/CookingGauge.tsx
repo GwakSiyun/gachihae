@@ -3,9 +3,9 @@
 // 만두 게임 게이지 — 막대 위를 표시가 왔다 갔다, 금빛 구간 안에서 [버튼](또는 스페이스)을 누르면 성공.
 // 표시 위치는 매 프레임 바뀌므로 state 가 아니라 ref 로 직접 움직이고, 누른 순간의 위치로만 판정한다.
 import { useEffect, useRef } from "react";
-import { gaugePosition, judgeGauge, type GaugeZone } from "@/lib/dumpling/gauge";
+import { gaugePosition, judgeGauge, type GaugeZone } from "@/lib/cooking/gauge";
 
-interface DumplingGaugeProps {
+interface CookingGaugeProps {
   zone: GaugeZone;
   /** 표시가 한 번 왕복하는 시간 (ms) — 짧을수록 어려움 */
   periodMs: number;
@@ -16,7 +16,7 @@ interface DumplingGaugeProps {
   onPress: (hit: boolean) => void;
 }
 
-export default function DumplingGauge({ zone, periodMs, disabled, buttonLabel, onPress }: DumplingGaugeProps): React.ReactNode {
+export default function CookingGauge({ zone, periodMs, disabled, buttonLabel, onPress }: CookingGaugeProps): React.ReactNode {
   const markerRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<number>(0);
   const positionRef = useRef<number>(0);

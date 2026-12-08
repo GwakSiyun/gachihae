@@ -5,7 +5,7 @@
 // 밀대 위치는 매 프레임 바뀌므로 ref 로 SVG 속성을 직접 고친다.
 import { useEffect, useRef } from "react";
 import { doughPath } from "@/lib/dumpling/doughShape";
-import type { StepPhase } from "@/lib/dumpling/steps";
+import type { StepPhase } from "@/lib/cooking/steps";
 
 interface DoughStageProps {
   phase: StepPhase;

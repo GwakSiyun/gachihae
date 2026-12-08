@@ -6,7 +6,7 @@
 // 아랫반쪽(피+소 아랫부분)을 가로축(y=0) 기준 세로 배율 s 로 뒤집어 접는 모양을 만든다 (1 = 펼침 · 0 = 세움 · -1 = 완전히 덮음).
 // 값은 매 프레임 바뀌므로 ref 로 SVG 속성을 직접 고친다 (다른 단계와 같은 방식).
 import { useEffect, useRef } from "react";
-import type { StepPhase } from "@/lib/dumpling/steps";
+import type { StepPhase } from "@/lib/cooking/steps";
 import { BELLY_ARC, BOTTOM_ARC, FOLD_R, PLEATS, TOP_ARC } from "@/lib/dumpling/foldShape";
 import { MeatSpecks } from "./MeatMound";
 
