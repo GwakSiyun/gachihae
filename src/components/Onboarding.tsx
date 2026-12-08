@@ -104,7 +104,7 @@ export default function Onboarding({
               onChange={(e) => setNickname(e.target.value)}
               aria-invalid={!valid}
               aria-describedby="nickname-rule"
-              className="flex-1 rounded-2xl bg-white/10 px-5 py-4 text-lg font-medium outline-none focus:ring-2 focus:ring-white/30"
+              className="min-w-0 flex-1 rounded-2xl bg-white/10 px-5 py-4 text-lg font-medium outline-none focus:ring-2 focus:ring-white/30"
               maxLength={NICKNAME_MAX}
             />
             {/* 수정: 입력 칸으로 바로 가서 글자 전체 선택 (예전엔 눌러도 아무 일 없던 버튼) */}
@@ -114,7 +114,7 @@ export default function Onboarding({
                 inputRef.current?.focus();
                 inputRef.current?.select();
               }}
-              className="rounded-2xl bg-white/10 px-4 py-4 text-sm font-semibold hover:bg-white/20 transition-colors"
+              className="shrink-0 whitespace-nowrap rounded-2xl bg-white/10 px-4 py-4 text-sm font-semibold hover:bg-white/20 transition-colors"
             >
               수정
             </button>
@@ -144,7 +144,7 @@ export default function Onboarding({
             마을로 들어가기
           </button>
 
-          <h2 className="mt-2 text-center text-sm font-medium text-sub ">
+          <h2 className="mt-3 pb-3 text-center text-sm font-medium text-white/90">
             한복 색은 무작위예요
           </h2>
         </div>
