@@ -6,6 +6,7 @@ import FeedbackButton from "@/components/FeedbackButton";
 import LoadingScreen from "@/components/LoadingScreen";
 import MusicToggle from "@/components/MusicToggle";
 import Joystick from "@/components/player/Joystick";
+import EmoteBar from "@/components/player/EmoteBar";
 import ProximityActions from "@/components/player/ProximityActions";
 import SceneLoader from "@/components/scene/SceneLoader";
 import Minimap from "@/components/player/Minimap";
@@ -48,6 +49,7 @@ export default function HomeClient({ wishes, riverWishes }: { wishes: PublicWish
       <FeedbackButton />
       <MusicToggle />
       <Joystick />
+      <EmoteBar />
       <ProximityActions />
 
       <WishComposer />
