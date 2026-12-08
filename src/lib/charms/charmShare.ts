@@ -54,3 +54,29 @@ export async function shareCharm(charm: Charm, file: File | null, env: ShareEnv)
     return e instanceof DOMException && e.name === "AbortError" ? "cancelled" : "failed";
   }
 }
+
+/** 저장 결과 — shared: 공유창(사진 앱에 저장 포함) · downloaded: 파일로 내려받음 · cancelled: 공유창 닫음 */
+export type SaveResult = "shared" | "downloaded" | "cancelled";
+
+export interface SaveEnv extends Pick<ShareEnv, "share" | "canShare"> {
+  /** 폰·태블릿(터치 기기)인지 — 폰에서 파일로 내려받으면 사진첩이 아니라 '파일' 미리보기만 떠서, 공유창(이미지 저장)을 먼저 씀 */
+  preferShare: boolean;
+  download: (file: File) => void;
+}
+
+/**
+ * 저장: 터치 기기이고 파일 공유가 되면 공유창을 연다 (거기서 "이미지 저장"으로 사진첩에 저장).
+ * 공유창이 안 되거나 오류면 파일 내려받기로. 사용자가 공유창을 닫으면 cancelled (다시 내려받지 않음).
+ */
+export async function saveCharm(file: File, env: SaveEnv): Promise<SaveResult> {
+  if (env.preferShare && env.share && env.canShare?.({ files: [file] })) {
+    try {
+      await env.share({ files: [file] });
+      return "shared";
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return "cancelled";
+    }
+  }
+  env.download(file);
+  return "downloaded";
+}
