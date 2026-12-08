@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { NEW_YEAR_MS } from '@/lib/sunrise/sunrise';
+import { NEW_YEAR_DAY_END_MS, NEW_YEAR_MS } from '@/lib/sunrise/sunrise';
 
 export default function NewYearCountdown(): React.ReactNode {
   const [timeLeft, setTimeLeft] = useState<{
@@ -16,6 +16,11 @@ export default function NewYearCountdown(): React.ReactNode {
   useEffect(() => {
     const calculateTime = () => {
       const now = new Date();
+      // 새해 첫날이 지나면 카운트다운 자체를 숨긴다
+      if (now.getTime() >= NEW_YEAR_DAY_END_MS) {
+        setTimeLeft(null);
+        return;
+      }
       const diff = NEW_YEAR_MS - now.getTime();
 
       if (diff <= 0) {
