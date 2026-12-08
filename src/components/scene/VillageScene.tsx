@@ -25,6 +25,7 @@ import VillageGround from "./village/VillageGround";
 import { VILLAGE_CAMERA } from "./village/camera";
 import BosingakPlace from "./village/BosingakPlace";
 import SkyDeck from "./village/SkyDeck";
+import CharmShop from "./village/CharmShop";
 import ArchBridge from "./village/ArchBridge";
 import PathLanterns from "./village/PathLanterns";
 import PlayerController from "./player/PlayerController";
@@ -364,6 +365,7 @@ export default function VillageScene({
         <Ridges />
         <VillageGround />
         <SkyDeck />
+        <CharmShop />
         <SnowPines />
         <PathLanterns />
         <River />

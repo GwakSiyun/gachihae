@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { placeTrees } from "./decorLayout";
-import { BELL_PLACE, BELL_TERRACE, SKY_DECK, STEP, deckEntranceAngle, deckPath, deckStairsLength } from "./places";
+import { BELL_PLACE, BELL_TERRACE, CHARM_SHOP, SKY_DECK, STEP, deckEntranceAngle, deckPath, deckStairsLength, charmShopFrontX } from "./places";
 import { bridge, deckStoneBridge, segmentEnds } from "./riverLayout";
 import { WALK, moveCharacter, spawnPosition, stairStepHeight, walkHeight, type WalkPosition } from "./walkable";
 
@@ -195,5 +195,22 @@ describe("종각 마루", () => {
     const top = { x: bx + 3, z: bz, y: BELL_TERRACE.height + 1.9 };
     const end = walkTo(top, bx + 8, bz, 300);
     expect(end.y).toBeCloseTo(BELL_TERRACE.height + 1.9, 6);
+  });
+});
+
+describe("부적 상점", () => {
+  it("몸통·카운터 안에는 못 서고, 카운터 앞은 설 수 있음", () => {
+    const [sx, sz] = CHARM_SHOP.center;
+    expect(walkHeight(sx, sz)).toBeNull(); // 가게 안
+    expect(walkHeight(charmShopFrontX() - 0.2, sz)).toBeNull(); // 카운터
+    expect(walkHeight(charmShopFrontX() + 0.8, sz)).not.toBeNull();
+  });
+
+  it("돌 광장 가운데에서 똑바로 걸어 카운터 앞까지 가고, 더 가면 가게를 뚫지 못함", () => {
+    const [sx, sz] = CHARM_SHOP.center;
+    const front = walkTo(spawnPosition(), charmShopFrontX() + 1, sz);
+    expect(near(front, charmShopFrontX() + 1, sz, 0.3)).toBe(true);
+    const into = walkTo(front, sx, sz, 300);
+    expect(into.x).toBeGreaterThan(charmShopFrontX());
   });
 });

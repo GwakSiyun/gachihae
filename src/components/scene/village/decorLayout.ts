@@ -4,12 +4,14 @@ import { PLAZA } from "./ground";
 import {
   BELL_PLACE,
   BELL_TERRACE,
+  CHARM_SIGN,
   DECK_SIGN,
   RESERVED_SPOTS,
   SKY_DECK,
   BELL_DECK_PATH_HALF,
   bellDeckPath,
   bellTerraceStairsBottom,
+  charmShopPath,
   deckEntranceAngle,
   deckPath,
   deckStairsLength,
@@ -66,6 +68,8 @@ export function isBlocked(x: number, z: number, margin: number): boolean {
   for (const seg of bellPathAroundBridge()) if (nearPath(x, z, seg, 1.1 + 0.4 + margin)) return true;
   if (nearPath(x, z, deckPath(), 0.75 + 0.4 + margin)) return true;
   if (nearPath(x, z, bellDeckPath(), BELL_DECK_PATH_HALF + 0.4 + margin)) return true;
+  if (nearPath(x, z, charmShopPath(), 0.75 + 0.4 + margin)) return true;
+  if (Math.hypot(x - CHARM_SIGN.position[0], z - CHARM_SIGN.position[1]) < CHARM_SIGN.halfWidth + 0.5 + margin) return true;
   if (Math.hypot(x - DECK_SIGN.position[0], z - DECK_SIGN.position[1]) < DECK_SIGN.halfWidth + 0.5 + margin) return true;
   for (const [rx, rz] of [RESERVED_SPOTS.charmShop, RESERVED_SPOTS.foodStall]) {
     if (Math.hypot(x - rx, z - rz) < 4 + margin) return true;
@@ -186,7 +190,7 @@ export function pathLanternSpots(): Vec2[] {
   // 광장 둘레 6개 — 좌우 대칭 3쌍: 보신각 돌길 양옆(뒤) · 양옆 · 앞 양쪽
   // 각도는 x 축 기준, -z(뒤)가 270°. 짝은 (θ, 180° - θ) 로 거울 대칭
   const deg = Math.PI / 180;
-  const half = [-65, 0, 50]; // 오른쪽 쪽 각도: 뒤(돌길 옆) · 옆 · 앞
+  const half = [-65, 20, 50]; // 오른쪽 쪽 각도: 뒤(돌길 옆) · 옆(왼쪽은 부적 상점 돌길을 비켜 160°) · 앞
   const angles = half.flatMap((a) => [a * deg, (180 - a) * deg]);
   for (const ang of angles) {
     candidates.push([PLAZA.center[0] + Math.cos(ang) * (PLAZA.radius + 0.7), PLAZA.center[1] + Math.sin(ang) * (PLAZA.radius + 0.7)]);

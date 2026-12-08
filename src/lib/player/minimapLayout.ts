@@ -25,7 +25,7 @@ export const MAP_NODES: readonly MapNode[] = [
   { id: "river", label: "강가", icon: "🪷", col: 0, row: 1, world: RIVER_SIGN.position, locked: false },
   { id: "deck", label: "소원등", icon: "🏮", col: 2, row: 1, world: SKY_DECK.center, locked: false },
   { id: "plaza", label: "광장", icon: "❄️", col: 1, row: 2, world: [PLAZA.center[0], PLAZA.center[1]], locked: false },
-  { id: "charm", label: "부적", icon: "🧧", col: 0, row: 2, world: RESERVED_SPOTS.charmShop, locked: true },
+  { id: "charm", label: "부적", icon: "🧧", col: 0, row: 2, world: RESERVED_SPOTS.charmShop, locked: false },
   { id: "food", label: "떡국", icon: "🥟", col: 2, row: 2, world: RESERVED_SPOTS.foodStall, locked: true },
 ];
 

@@ -2,9 +2,9 @@
 // 소원등 광장(위 + 계단 아래에서 두 번째 칸부터) → [소원 날리기] · 강가 "소원등 띄우기" 팻말 → [소원 띄우기] · 보신각 종 앞 → [종 치기]
 // 캐릭터 위치(PlayerController)는 매 프레임 바뀌지만, 자리가 바뀔 때만 화면(DOM)에 알린다.
 import { RIVER_SIGN } from "../../components/scene/village/riverLanternLayout";
-import { BELL_PLACE, SKY_DECK, STEP, deckEntranceAngle, deckStairsLength } from "../../components/scene/village/places";
+import { BELL_PLACE, CHARM_SHOP, SKY_DECK, STEP, charmShopFrontX, deckEntranceAngle, deckStairsLength } from "../../components/scene/village/places";
 
-export type ZoneId = "deck" | "river" | "bell";
+export type ZoneId = "deck" | "river" | "bell" | "charm";
 
 /** 강가 팻말 둘레 반경 (m) */
 const RIVER_SIGN_RADIUS = 3.2;
@@ -32,9 +32,16 @@ function nearBell(x: number, z: number): boolean {
   return Math.abs(x - BELL_PLACE.center[0]) <= 4.2 && Math.abs(z - BELL_PLACE.center[1]) <= 3.4;
 }
 
+/** 부적 상점 카운터 앞 — 카운터 앞면에서 3m, 가게 폭 + 0.6m (팻말 자리 포함) */
+function nearCharm(x: number, z: number): boolean {
+  const front = charmShopFrontX();
+  return x >= front && x <= front + 3 && Math.abs(z - CHARM_SHOP.center[1]) <= CHARM_SHOP.halfWidth + 0.6;
+}
+
 /** 지금 자리 (없으면 null) */
 export function zoneAt(x: number, z: number): ZoneId | null {
   if (nearBell(x, z)) return "bell";
+  if (nearCharm(x, z)) return "charm";
   if (nearDeck(x, z)) return "deck";
   if (Math.hypot(x - RIVER_SIGN.position[0], z - RIVER_SIGN.position[1]) <= RIVER_SIGN_RADIUS) return "river";
   return null;
@@ -48,7 +55,7 @@ export function emitZone(zone: ZoneId | null): void {
 }
 
 function isZone(value: unknown): value is ZoneId | null {
-  return value === null || value === "deck" || value === "river" || value === "bell";
+  return value === null || value === "deck" || value === "river" || value === "bell" || value === "charm";
 }
 
 export function onZone(handler: (zone: ZoneId | null) => void): () => void {

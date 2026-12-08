@@ -40,9 +40,38 @@ export function deckStairsLength(): number {
 
 /** 나중 버전 자리 (지금은 비워 둠 — 나무·석등도 여기엔 안 놓음) */
 export const RESERVED_SPOTS = {
-  charmShop: [-11, 1] as Vec2, // 부적 상점 (v4)
+  charmShop: [-12, 2] as Vec2, // 부적 상점
   foodStall: [13, 5] as Vec2, // 떡국·만두 (여유 있으면) — 강보다 앞쪽
 };
+
+/**
+ * 부적 상점 — 돌 광장 바로 왼쪽, 광장 가운데와 같은 줄(z)에 앞면(카운터)이 +x(광장 쪽)를 봄.
+ * 광장 가운데 → 가게 가운데가 한 직선이라, 광장에서 걸어오면 가게가 정면에 있고 돌길도 똑바르다.
+ * halfDepth: x 반폭(깊이) · halfWidth: z 반폭(가로) · counter: 앞으로 튀어나온 카운터 깊이
+ */
+export const CHARM_SHOP = {
+  center: RESERVED_SPOTS.charmShop,
+  halfDepth: 1.7,
+  halfWidth: 2.3,
+  counter: 0.5,
+};
+
+/** 카운터 앞면 x — 손님이 서는 쪽 (돌길 끝) */
+export function charmShopFrontX(): number {
+  return CHARM_SHOP.center[0] + CHARM_SHOP.halfDepth + CHARM_SHOP.counter;
+}
+
+/** 부적 상점 안내 팻말 — 돌길 위쪽(+z) 옆, 광장 쪽을 봄 */
+export const CHARM_SIGN = {
+  position: [charmShopFrontX() + 1.4, CHARM_SHOP.center[1] + CHARM_SHOP.halfWidth + 0.3] as Vec2,
+  rotationY: Math.PI / 2,
+  halfWidth: 0.875,
+};
+
+/** 돌 광장 가장자리 → 가게 카운터 앞 돌길 — 광장 가운데와 같은 줄을 따라 똑바로. 시작은 광장 돌판 밑으로 0.6m 넣고(모서리가 광장 둘레 밖으로 안 삐져나오게), 끝은 카운터 밑까지 넣어 카운터 앞에 눈 틈이 안 보이게 */
+export function charmShopPath(): PathSegment {
+  return pathBetween(PLAZA.center, PLAZA.radius - 0.6, [CHARM_SHOP.center[0] + CHARM_SHOP.halfDepth, CHARM_SHOP.center[1]], 0);
+}
 
 /**
  * 보신각 자리 — 맨 뒤 정가운데. 계단(앞)이 +z(카메라 쪽). 광장과 보신각 사이로 강이 지나갈 자리를 둔다.

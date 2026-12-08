@@ -12,8 +12,12 @@ import {
   BELL_DECK_PATH_HALF,
   BELL_PLACE,
   BELL_TERRACE,
+  CHARM_SHOP,
+  CHARM_SIGN,
   DECK_SIGN,
   bellDeckPath,
+  charmShopFrontX,
+  charmShopPath,
   SKY_DECK,
   STEP,
   deckEntranceAngle,
@@ -119,6 +123,7 @@ const STONE_PATHS: readonly { a: Vec2; b: Vec2; half: number }[] = [
   ...bellPathAroundBridge().map((seg) => ({ ends: segmentEnds(seg), half: 1.1 })),
   ...deckPathAroundStream().map((seg) => ({ ends: segmentEnds(seg), half: 0.75 })),
   { ends: segmentEnds(bellDeckPath()), half: BELL_DECK_PATH_HALF },
+  { ends: segmentEnds(charmShopPath()), half: 0.75 },
 ].map(({ ends, half }) => ({ a: ends[0], b: ends[1], half }));
 
 function onStonePath(x: number, z: number): boolean {
@@ -144,6 +149,7 @@ function circleObstacles(): Circle[] {
     ...deckEntranceLanterns().map(([x, z]) => ({ x, z, r: LANTERN_R })),
     ...BELL_FRONT_LANTERNS.map(([x, z]) => ({ x: bx + x, z: bz + z, r: LANTERN_R })),
     { x: bx + BELL_SIGN[0], z: bz + BELL_SIGN[1], r: SIGN_R },
+    { x: CHARM_SIGN.position[0], z: CHARM_SIGN.position[1], r: CHARM_SIGN.halfWidth * 0.8 },
     { x: DECK_SIGN.position[0], z: DECK_SIGN.position[1], r: DECK_SIGN.halfWidth * 0.8 },
     { x: RIVER_SIGN.position[0], z: RIVER_SIGN.position[1], r: RIVER_SIGN.halfWidth * 0.8 },
   ];
@@ -168,6 +174,14 @@ function deckLocal(x: number, z: number): { along: number; across: number; r: nu
 
 function blockedByObstacle(x: number, z: number, radius: number): boolean {
   for (const o of OBSTACLES) if (Math.hypot(x - o.x, z - o.z) < o.r + radius) return true;
+  // 부적 상점 몸통 + 카운터 (앞면 x 까지) — 사각형
+  const [sx, sz] = CHARM_SHOP.center;
+  if (
+    x > sx - CHARM_SHOP.halfDepth - radius &&
+    x < charmShopFrontX() + radius &&
+    Math.abs(z - sz) < CHARM_SHOP.halfWidth + radius
+  )
+    return true;
   // 종각 마루 위 기둥 · 종 · 당목
   const [bx, bz] = BELL_PLACE.center;
   const px = x - bx;
