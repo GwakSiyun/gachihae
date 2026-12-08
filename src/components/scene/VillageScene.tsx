@@ -21,6 +21,7 @@ import PerfOverlay, {
 } from "./PerfOverlay";
 import { MEASURE_SECONDS, WARMUP_SECONDS, nextDpr, startDpr } from "./quality";
 import DayCycle from "./DayCycle";
+import Snowfall from "./Snowfall";
 import VillageGround from "./village/VillageGround";
 import { VILLAGE_CAMERA } from "./village/camera";
 import BosingakPlace from "./village/BosingakPlace";
@@ -246,6 +247,8 @@ export default function VillageScene({
         <FirstFrames />
         {/* 하늘·안개·조명·별·해 — 평소 새벽, 새해에 해가 뜸 */}
         <DayCycle />
+        {/* 눈 내리는 효과 — 화면 전체, 계산은 GPU */}
+        <Snowfall />
         <Ridges />
         <VillageGround />
         <SkyDeck />
