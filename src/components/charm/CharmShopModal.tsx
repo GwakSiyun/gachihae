@@ -2,7 +2,7 @@
 
 // 부적 받기 창 — ① 종류(건강·연애·취업·재물) 고르기 → ② 그 종류의 4장 중 랜덤 1장 보여 주기.
 // 이미지는 미리 줄여 둔 가벼운 webp(public/charms)라 Next 이미지 최적화 없이 바로 보여 준다.
-// [다시 뽑기]는 방금 나온 장을 빼고 뽑고, 횟수 제한은 없음. [부적 저장]은 원본 PNG를 내려받고, [공유]는 이미지째 공유창(폰) · 안 되면 링크 복사(PC).
+// [다시 뽑기]는 방금 나온 장을 빼고 뽑고, 횟수 제한은 없음. [이미지 저장]은 폰에선 공유창의 "이미지 저장"(iOS 와 같은 이름), PC에선 원본 PNG 내려받기이고, [공유]는 이미지째 공유창(폰) · 안 되면 링크 복사(PC).
 import Image from "next/image";
 import { useEffect, useId, useState } from "react";
 import { CHARM_KINDS, allCharmImageSrcs, kindInfo, pickCharm, charmImageSrc, type Charm, type CharmKind } from "@/lib/charms/charms";
@@ -146,7 +146,7 @@ export default function CharmShopModal(): React.ReactNode {
                 onClick={(): void => void save(charm)}
                 className="w-full rounded-xl bg-[#f0b35a] py-3.5 text-[#2a1a06] transition active:scale-[0.98] disabled:opacity-60"
               >
-                부적 저장
+                이미지 저장
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button
