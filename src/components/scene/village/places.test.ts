@@ -47,6 +47,19 @@ describe("소원등 광장 배치", () => {
     }
     expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeGreaterThan(2);
   });
+
+  it("입구 석등은 계단 폭 밖에 서고(계단을 막지 않음), 계단 끝보다 광장 쪽에 있음", () => {
+    const ang = deckEntranceAngle();
+    const stairsEnd = SKY_DECK.radius + deckStairsLength();
+    for (const [x, z] of deckEntranceLanterns()) {
+      const dx = x - SKY_DECK.center[0];
+      const dz = z - SKY_DECK.center[1];
+      const along = dx * Math.cos(ang) + dz * Math.sin(ang);
+      const lateral = Math.abs(-dx * Math.sin(ang) + dz * Math.cos(ang));
+      expect(lateral).toBeGreaterThan(SKY_DECK.stairsWidth / 2 + 0.4);
+      expect(along).toBeLessThan(stairsEnd);
+    }
+  });
 });
 
 describe("보신각 배치", () => {

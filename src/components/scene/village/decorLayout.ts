@@ -20,7 +20,7 @@ import {
   type PathSegment,
   type Vec2,
 } from "./places";
-import { RIVER_BANK, RIVER_WIDTH, bellPathAroundBridge, distanceToRiver, segmentEnds } from "./riverLayout";
+import { RIVER_BANK, RIVER_WIDTH, bellPathAroundBridge, deckStoneBridge, distanceToRiver, segmentEnds } from "./riverLayout";
 
 /** 고정 시드 난수 — 새로고침해도 나무 위치가 같게 */
 export function seeded(seed: number): () => number {
@@ -176,6 +176,25 @@ export function placeTrees(seed: number): TreeSpot[] {
 /** 석등끼리 최소 간격 — 이보다 가까우면 뒤에 놓을 것을 뺀다 (예전엔 다리 앞 석등 둘이 겹쳐 보였다) */
 export const LANTERN_MIN_GAP = 1.6;
 
+/** 소원등 돌길 돌다리 건너편 끝: 다리 난간 끝에서 길 따라 앞으로 · 길 가운데 선에서 양옆으로 (석등 한 쌍) */
+const BRIDGE_END_LANTERN_ALONG = 1.2;
+const BRIDGE_END_LANTERN_SIDE = 1.35;
+/** 광장 둘레 오른쪽 뒤(−65°) 석등은 소원등 돌길 시작과 겹쳐서 빼고, 대신 돌다리 끝에 한 쌍으로 세운다 */
+const PLAZA_ANGLE_MOVED_TO_BRIDGE = -65;
+
+/** 소원등 돌길 돌다리 끝(광장 반대쪽) 길 양옆 석등 한 쌍 — 길 가운데 선을 기준으로 좌우 대칭 */
+export function deckBridgeEndLanterns(): [Vec2, Vec2] {
+  const rot = deckPath().rotationY;
+  const [, end] = segmentEnds(deckStoneBridge());
+  const along: Vec2 = [Math.sin(rot), Math.cos(rot)];
+  const side: Vec2 = [Math.cos(rot), -Math.sin(rot)];
+  const at = (s: number): Vec2 => [
+    end[0] + along[0] * BRIDGE_END_LANTERN_ALONG + side[0] * s * BRIDGE_END_LANTERN_SIDE,
+    end[1] + along[1] * BRIDGE_END_LANTERN_ALONG + side[1] * s * BRIDGE_END_LANTERN_SIDE,
+  ];
+  return [at(1), at(-1)];
+}
+
 /** 길가 석등 — 광장 둘레 + (2.5m 넘는 돌길 토막이면) 돌길 양옆. 너무 가까운 것끼리는 하나만 */
 export function pathLanternSpots(): Vec2[] {
   const candidates: Vec2[] = [];
@@ -195,10 +214,11 @@ export function pathLanternSpots(): Vec2[] {
   // 각도는 x 축 기준, -z(뒤)가 270°. 짝은 (θ, 180° - θ) 로 거울 대칭
   const deg = Math.PI / 180;
   const half = [-65, -20, 50]; // 오른쪽 쪽 각도: 뒤(돌길 옆) · 옆(왼쪽은 부적 상점 돌길 오른쪽 200°, 길 왼쪽 160° 자리는 부적 팻말) · 앞
-  const angles = half.flatMap((a) => [a * deg, (180 - a) * deg]);
+  const angles = half.flatMap((a) => [a * deg, (180 - a) * deg]).filter((ang) => Math.abs(ang - PLAZA_ANGLE_MOVED_TO_BRIDGE * deg) > 1e-9);
   for (const ang of angles) {
     candidates.push([PLAZA.center[0] + Math.cos(ang) * (PLAZA.radius + 0.7), PLAZA.center[1] + Math.sin(ang) * (PLAZA.radius + 0.7)]);
   }
+  candidates.push(...deckBridgeEndLanterns());
   const spots: Vec2[] = [];
   for (const c of candidates) {
     if (spots.some((p) => Math.hypot(p[0] - c[0], p[1] - c[1]) < LANTERN_MIN_GAP)) continue;
