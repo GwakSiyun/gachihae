@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { CHARMS_PER_KIND, CHARM_KINDS, charmImageSrc, pickCharm } from "./charms";
+import { CHARMS_PER_KIND, CHARM_KINDS, allCharmImageSrcs, charmImageSrc, pickCharm } from "./charms";
 
 describe("부적 뽑기", () => {
   it("종류는 건강·연애·취업·재물 4가지", () => {
     expect(CHARM_KINDS.map((k) => k.label)).toEqual(["건강", "연애", "취업", "재물"]);
   });
 
-  it("이미지 주소는 한글 파일 이름을 인코딩", () => {
-    expect(charmImageSrc({ kind: "health", number: 2 })).toBe(`/img/${encodeURIComponent("건강")}_2.png`);
+  it("화면용 이미지는 가벼운 webp 주소, 전체 16장 목록", () => {
+    expect(charmImageSrc({ kind: "health", number: 2 })).toBe("/charms/health_2.webp");
+    expect(allCharmImageSrcs()).toHaveLength(16);
   });
 
   it("난수 0 은 1번, 1 에 가까우면 마지막 번호", () => {

@@ -1,11 +1,13 @@
 "use client";
 
 // 부적 받기 창 — ① 종류(건강·연애·취업·재물) 고르기 → ② 그 종류의 4장 중 랜덤 1장 보여 주기.
+// 이미지는 미리 줄여 둔 가벼운 webp(public/charms)라 Next 이미지 최적화 없이 바로 보여 준다.
 // [다시 뽑기]는 방금 나온 장을 빼고 뽑고, 횟수 제한은 없음. 이미지 저장·공유는 다음 PR.
 import Image from "next/image";
 import { useEffect, useId, useState } from "react";
-import { CHARM_KINDS, kindInfo, pickCharm, charmImageSrc, type Charm, type CharmKind } from "@/lib/charms/charms";
+import { CHARM_KINDS, allCharmImageSrcs, kindInfo, pickCharm, charmImageSrc, type Charm, type CharmKind } from "@/lib/charms/charms";
 import { onCharmOpen } from "@/lib/charms/charmEvents";
+import { onZone } from "@/lib/player/zones";
 
 export default function CharmShopModal(): React.ReactNode {
   const titleId = useId();
@@ -17,6 +19,15 @@ export default function CharmShopModal(): React.ReactNode {
       onCharmOpen((): void => {
         setCharm(null);
         setOpen(true);
+      }),
+    [],
+  );
+
+  // 가게 앞에 서면 부적 16장(합쳐서 약 0.6MB)을 미리 받아 둠 — 뽑는 순간 바로 보이게
+  useEffect(
+    (): (() => void) =>
+      onZone((zone): void => {
+        if (zone === "charm") for (const src of allCharmImageSrcs()) new window.Image().src = src;
       }),
     [],
   );
@@ -57,6 +68,7 @@ export default function CharmShopModal(): React.ReactNode {
               height={1200}
               sizes="(max-width: 384px) 90vw, 340px"
               priority
+              unoptimized
               className="mx-auto max-h-[55dvh] w-auto rounded-xl shadow-lg"
             />
             <div className="grid grid-cols-2 gap-2 text-sm font-bold">
