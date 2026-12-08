@@ -30,6 +30,7 @@ import FoodStall from "./village/FoodStall";
 import ArchBridge from "./village/ArchBridge";
 import PathLanterns from "./village/PathLanterns";
 import PlayerController from "./player/PlayerController";
+import RemotePlayers from "./player/RemotePlayers";
 import RiverLanterns from "./village/RiverLanterns";
 import { RIVER_SIGN } from "./village/riverLanternLayout";
 import Signpost from "./village/Signpost";
@@ -404,6 +405,7 @@ export default function VillageScene({
         <RiverLanterns wishes={riverWishes} />
         {/* 내 캐릭터 + 3인칭 카메라 (예전 고정 카메라 CameraRig 대신) */}
         <PlayerController />
+        <RemotePlayers />
         <AdaptiveDpr statusRef={quality} />
         {debug && <PerfProbe target={overlay} quality={quality} />}
       </Canvas>

@@ -11,6 +11,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ably/pubsub-device": "^3.3.0",
+    "@ably/pubsub-server": "^3.3.0",
     "@neondatabase/serverless": "^1.2.2",
     "@react-three/fiber": "^9.8.2",
     "@vercel/analytics": "^2.0.1",

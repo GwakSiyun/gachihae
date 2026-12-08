@@ -35,7 +35,7 @@ import {
 const EAT_MS = 4000;
 
 /** 캐릭터 크기 배율 */
-const PLAYER_SCALE = 1.35;
+export const PLAYER_SCALE = 1.35;
 
 /** 글 쓰는 칸에 입력 중이면 WASD 가 캐릭터를 움직이지 않게 */
 function isTyping(target: EventTarget | null): boolean {
