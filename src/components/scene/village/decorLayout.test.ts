@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PLAZA } from "./ground";
-import { LANTERN_MIN_GAP, isBlocked, pathLanternSpots, placeTrees, treeDensity } from "./decorLayout";
+import { LANTERN_MIN_GAP, deckBridgeEndLanterns, isBlocked, pathLanternSpots, placeTrees, treeDensity } from "./decorLayout";
 import { deckPath } from "./places";
-import { RIVER_BANK, RIVER_WIDTH, bellPathAroundBridge, distanceToRiver, segmentEnds } from "./riverLayout";
+import { RIVER_BANK, RIVER_WIDTH, bellPathAroundBridge, deckStoneBridge, distanceToRiver, segmentEnds } from "./riverLayout";
 
 describe("소나무", () => {
   const trees = placeTrees(7);
@@ -85,8 +85,32 @@ describe("길가 석등", () => {
     }
   });
 
-  it("광장 둘레 석등은 좌우 대칭", () => {
-    for (const [x, z] of spots) expect(spots.some(([ox, oz]) => Math.abs(ox + x) < 1e-6 && Math.abs(oz - z) < 1e-6)).toBe(true);
+  it("광장 둘레 석등은 좌우 대칭 (돌다리 끝으로 옮긴 것의 짝 하나만 빠짐)", () => {
+    const pair = deckBridgeEndLanterns();
+    const ring = spots.filter(([x, z]) => !pair.some(([px, pz]) => Math.hypot(x - px, z - pz) < 1e-6));
+    expect(ring).toHaveLength(spots.length - 2);
+    const unpaired = ring.filter(([x, z]) => !ring.some(([ox, oz]) => Math.abs(ox + x) < 1e-6 && Math.abs(oz - z) < 1e-6));
+    expect(unpaired).toHaveLength(1);
+  });
+
+  it("돌다리 끝 석등 한 쌍: 다리 건너편 끝 가까이, 길 양옆 같은 거리, 돌길·강에서 떨어져 서고, 광장 둘레 옛 자리(−65°)에는 없음", () => {
+    const [p1, p2] = deckBridgeEndLanterns();
+    const [a, b] = segmentEnds(deckPath());
+    const dx = b[0] - a[0];
+    const dz = b[1] - a[1];
+    const dist = (x: number, z: number): number => {
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
+      return Math.hypot(x - (a[0] + t * dx), z - (a[1] + t * dz));
+    };
+    const [, end] = segmentEnds(deckStoneBridge());
+    for (const [x, z] of [p1, p2]) {
+      expect(Math.hypot(x - end[0], z - end[1])).toBeLessThan(3);
+      expect(dist(x, z)).toBeGreaterThan(1.2);
+      expect(distanceToRiver(x, z)).toBeGreaterThan(RIVER_WIDTH / 2 + RIVER_BANK + 0.3);
+    }
+    expect(dist(p1[0], p1[1])).toBeCloseTo(dist(p2[0], p2[1]), 6);
+    const old = [PLAZA.center[0] + Math.cos((-65 * Math.PI) / 180) * (PLAZA.radius + 0.7), PLAZA.center[1] + Math.sin((-65 * Math.PI) / 180) * (PLAZA.radius + 0.7)];
+    expect(spots.some(([sx, sz]) => Math.hypot(sx - (old[0] ?? 0), sz - (old[1] ?? 0)) < 0.5)).toBe(false);
   });
 
   it("석등끼리 붙지 않음 (최소 간격 이상)", () => {

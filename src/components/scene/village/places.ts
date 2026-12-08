@@ -223,15 +223,22 @@ export function deckPath(): PathSegment {
   return pathBetween(PLAZA.center, PLAZA.radius, SKY_DECK.center, SKY_DECK.radius + deckStairsLength() - PATH_UNDER_STAIRS);
 }
 
-/** 입구 양옆 석등 두 개 — 계단 바깥 바닥, 계단 양옆 */
+/** 입구 석등이 계단 맨 아래(바깥 끝)에서 광장 쪽으로 물러나 서는 거리 — 돌다리 끝 석등 한 쌍과 겹쳐 보이지 않게 */
+const ENTRANCE_LANTERN_SETBACK = 0.75;
+/** 입구 석등이 계단 가운데 선에서 옆으로 떨어진 거리 — 계단 반폭(1.1) + 난간 + 석등 밑돌 반지름 */
+const ENTRANCE_LANTERN_SIDE = 1.75;
+
+/** 입구 양옆 석등 두 개 — 계단 양옆 바닥 (계단 맨 아래보다 조금 안쪽, 광장 벽 쪽) */
 export function deckEntranceLanterns(): [Vec2, Vec2] {
   const a = deckEntranceAngle();
-  const r = SKY_DECK.radius + deckStairsLength() + 0.4;
-  const side = 0.3;
-  return [
-    [SKY_DECK.center[0] + Math.cos(a + side) * r, SKY_DECK.center[1] + Math.sin(a + side) * r],
-    [SKY_DECK.center[0] + Math.cos(a - side) * r, SKY_DECK.center[1] + Math.sin(a - side) * r],
+  const d = SKY_DECK.radius + deckStairsLength() - ENTRANCE_LANTERN_SETBACK;
+  const axis: Vec2 = [Math.cos(a), Math.sin(a)];
+  const perp: Vec2 = [-Math.sin(a), Math.cos(a)];
+  const at = (s: number): Vec2 => [
+    SKY_DECK.center[0] + axis[0] * d + perp[0] * s * ENTRANCE_LANTERN_SIDE,
+    SKY_DECK.center[1] + axis[1] * d + perp[1] * s * ENTRANCE_LANTERN_SIDE,
   ];
+  return [at(1), at(-1)];
 }
 
 /**
