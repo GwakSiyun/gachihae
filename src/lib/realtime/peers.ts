@@ -17,6 +17,11 @@ export interface PeerPose {
   facing: number;
 }
 
+/** 위치를 받은 시각(ms)과 그 값 */
+export interface PoseSnapshot extends PeerPose {
+  at: number;
+}
+
 export interface Peer {
   id: string;
   profile: PeerProfile;
@@ -26,10 +31,8 @@ export interface Peer {
   facing: number;
   /** 0 서 있음 ~ 1 걷기 — 걷기 동작용 */
   speed: number;
-  /** 마지막으로 위치를 받은 값 (목표) */
-  targetX: number;
-  targetZ: number;
-  targetFacing: number;
+  /** 최근에 받은 위치들(받은 시각 순) — 조금 과거 시각의 위치를 앞뒤 두 값 사이에서 이어 그림 */
+  snaps: PoseSnapshot[];
   /** 마지막으로 받은 이모트 신호 (key 가 바뀌면 처음부터 다시) — 3D 가 매 프레임 읽음 */
   emote: EmoteSignal | null;
   /** 마지막 이모트를 받은 시각(ms) — 받는 쪽 도배 방지 */
@@ -40,10 +43,15 @@ export interface Peer {
 
 /** 마을 밖 값은 버림 — 마을 반지름보다 넉넉한 한도 */
 const WORLD_LIMIT = 200;
-/** 목표를 따라가는 빠르기 (클수록 빨리 붙음) */
-const FOLLOW_RATE = 10;
-/** 이 거리(m)보다 멀리 떨어지면 따라가지 않고 바로 옮김 (끊겼다 돌아왔을 때) */
+/**
+ * 받은 위치를 이만큼(ms) 늦게 그림 — 위치는 0.2초마다 오므로, 바로 그리면 도착할 때마다 순간이동했다 멈추는 "뿅뿅"으로 보인다.
+ * 조금 과거를 그리면 늘 앞뒤 두 위치가 있어 그 사이를 일정한 속도로 이어 그릴 수 있다. (통신이 이만큼 늦게 오는 건 흔들림으로 흡수)
+ */
+export const INTERP_DELAY_MS = 350;
+/** 이 거리(m)보다 멀리 떨어진 두 위치 사이는 이어 그리지 않고 바로 옮김 (끊겼다 돌아왔을 때 벽·강을 가로지르지 않게) */
 const SNAP_DISTANCE = 6;
+/** 보관하는 위치 개수 */
+const MAX_SNAPS = 12;
 /** 이만큼(m/s) 움직이면 걷기 1 */
 const FULL_WALK_SPEED = 3.2;
 
@@ -78,24 +86,35 @@ function angleDiff(from: number, to: number): number {
   return d;
 }
 
-/** 한 프레임(dt 초)만큼 목표로 다가감 — 걷는 빠르기도 같이 계산 */
-export function stepPeer(peer: Peer, dt: number): void {
-  if (!peer.placed) return;
-  const dx = peer.targetX - peer.x;
-  const dz = peer.targetZ - peer.z;
-  const dist = Math.hypot(dx, dz);
-  const k = 1 - Math.exp(-FOLLOW_RATE * dt);
-  let moved = 0;
-  if (dist > SNAP_DISTANCE) {
-    peer.x = peer.targetX;
-    peer.z = peer.targetZ;
-  } else {
-    peer.x += dx * k;
-    peer.z += dz * k;
-    moved = Math.hypot(dx * k, dz * k);
+/** 지금 시각 now(ms)에 그릴 위치 — 이미 받은 위치들 중 (now − 지연) 시각 앞뒤 두 값 사이를 이음 */
+export function poseAt(snaps: readonly PoseSnapshot[], now: number): PeerPose | null {
+  const first = snaps[0];
+  const last = snaps[snaps.length - 1];
+  if (!first || !last) return null;
+  const t = now - INTERP_DELAY_MS;
+  if (t <= first.at) return first;
+  if (t >= last.at) return last; // 새 위치가 아직 안 옴 (멈췄거나 늦음) — 제자리 유지
+  for (let i = snaps.length - 1; i > 0; i--) {
+    const b = snaps[i];
+    const a = snaps[i - 1];
+    if (!a || !b || t < a.at) continue;
+    if (Math.hypot(b.x - a.x, b.z - a.z) > SNAP_DISTANCE) return b;
+    const k = (t - a.at) / Math.max(1, b.at - a.at);
+    return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, facing: a.facing + angleDiff(a.facing, b.facing) * k };
   }
-  peer.facing += angleDiff(peer.facing, peer.targetFacing) * k;
-  const walk = Math.min(1, moved / Math.max(1e-4, dt) / FULL_WALK_SPEED);
+  return last;
+}
+
+/** 한 프레임(dt 초): 그릴 위치를 구하고 걷는 빠르기도 계산 */
+export function stepPeer(peer: Peer, dt: number, now: number = Date.now()): void {
+  if (!peer.placed) return;
+  const pose = poseAt(peer.snaps, now);
+  if (!pose) return;
+  const moved = Math.hypot(pose.x - peer.x, pose.z - peer.z);
+  peer.x = pose.x;
+  peer.z = pose.z;
+  peer.facing = pose.facing;
+  const walk = moved > SNAP_DISTANCE ? 0 : Math.min(1, moved / Math.max(1e-4, dt) / FULL_WALK_SPEED);
   peer.speed += (walk - peer.speed) * Math.min(1, dt * 12);
 }
 
@@ -118,16 +137,15 @@ export function upsertPeer(id: string, profile: PeerProfile): void {
     if (!same) notify();
     return;
   }
-  peers.set(id, { id, profile, x: 0, z: 0, facing: 0, speed: 0, targetX: 0, targetZ: 0, targetFacing: 0, emote: null, emoteAt: null, placed: false });
+  peers.set(id, { id, profile, x: 0, z: 0, facing: 0, speed: 0, snaps: [], emote: null, emoteAt: null, placed: false });
   notify();
 }
 
-export function applyPose(id: string, pose: PeerPose): void {
+export function applyPose(id: string, pose: PeerPose, now: number = Date.now()): void {
   const peer = peers.get(id);
   if (!peer) return; // 아직 누구인지 모르는 사람 — 이름(presence)이 오면 다음 위치부터 반영
-  peer.targetX = pose.x;
-  peer.targetZ = pose.z;
-  peer.targetFacing = pose.facing;
+  peer.snaps.push({ ...pose, at: now });
+  if (peer.snaps.length > MAX_SNAPS) peer.snaps.shift();
   if (!peer.placed) {
     peer.x = pose.x;
     peer.z = pose.z;
