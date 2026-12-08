@@ -81,7 +81,7 @@ export default function ProximityActions(): React.ReactNode {
           {wish.label}
         </button>
       ) : (
-        <p className="rounded-full bg-black/30 px-4 py-2 text-xs text-sub ring-1 ring-white/10 backdrop-blur pointer-coarse:mb-36 pointer-coarse:max-w-[11rem] pointer-coarse:text-center">
+        <p className="rounded-full bg-black/30 px-4 py-2 text-xs text-sub ring-1 ring-white/10 backdrop-blur pointer-coarse:mb-[12.75rem] pointer-coarse:max-w-[11rem] pointer-coarse:text-center">
           소원등 광장·강가·광장 양옆 가게로 가 보세요
         </p>
       )}
