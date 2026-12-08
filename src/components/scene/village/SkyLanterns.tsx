@@ -7,6 +7,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AddEquation, Color, CustomBlending, Object3D, OneFactor, Vector3, ZeroFactor, type InstancedMesh } from "three";
+import { NEW_YEAR_MS, currentSunrise, lanternRelease } from "@/lib/sunrise/sunrise";
 import { readHidden } from "@/lib/wishes/hiddenWishes";
 import { setLanternHover } from "@/lib/wishes/lanternCursor";
 import { isTap, pickNearest, type ScreenPoint } from "@/lib/wishes/pickLantern";
@@ -118,11 +119,14 @@ export default function SkyLanterns({ wishes }: { wishes: PublicWish[] }): React
   const scratch = useRef<Object3D>(new Object3D());
   // 지금 프레임의 등불 위치 (누른 곳 찾기용)
   const positions = useRef<Map<number, Vector3>>(new Map());
+  // 날아가 사라진 등불 — 눌러도 열리지 않게
+  const gone = useRef<Set<number>>(new Set());
   useFrame(({ clock }): void => {
     const b = bodies.current;
     const h = halos.current;
     if (!b || !h) return;
     const t = clock.elapsedTime;
+    const sunrise = currentSunrise(Date.now());
     const o = scratch.current;
     items.forEach((item, i) => {
       const since = risingSince.current.get(item.wish.id);
@@ -130,6 +134,13 @@ export default function SkyLanterns({ wishes }: { wishes: PublicWish[] }): React
       let y = item.slot.y + Math.sin(t * 0.6 + item.slot.phase) * 0.25;
       let z = item.slot.z;
       let glow = 1.6;
+      let size = 1;
+      // 새해 해가 뜰 때 옛 소원등은 하늘로 날아간다 (새해 이후에 쓴 소원은 그대로)
+      if (since === undefined && Date.parse(item.wish.createdAt) < NEW_YEAR_MS) {
+        const r = lanternRelease(sunrise, item.slot.phase);
+        y += r.rise;
+        size = r.scale;
+      }
       if (since !== undefined) {
         const p = risingPosition(item.slot, t - since);
         x = p.x;
@@ -141,13 +152,15 @@ export default function SkyLanterns({ wishes }: { wishes: PublicWish[] }): React
       const pos = positions.current.get(item.wish.id) ?? new Vector3();
       pos.set(x, y, z);
       positions.current.set(item.wish.id, pos);
+      if (size <= 0) gone.current.add(item.wish.id);
+      else gone.current.delete(item.wish.id);
       o.position.set(x, y, z);
       o.rotation.set(0, t * 0.2 + item.slot.phase, 0);
-      o.scale.setScalar(1);
+      o.scale.setScalar(size);
       o.updateMatrix();
       b.setMatrixAt(i, o.matrix);
       o.rotation.set(0, 0, 0);
-      o.scale.setScalar(glow);
+      o.scale.setScalar(glow * size);
       o.updateMatrix();
       h.setMatrixAt(i, o.matrix);
     });
@@ -168,7 +181,7 @@ export default function SkyLanterns({ wishes }: { wishes: PublicWish[] }): React
     const idAt = (clientX: number, clientY: number): number | null => {
       const rect = el.getBoundingClientRect();
       const v = new Vector3();
-      const points: ScreenPoint[] = items.map((item) => {
+      const points: ScreenPoint[] = items.filter((item) => !gone.current.has(item.wish.id)).map((item) => {
         const p = positions.current.get(item.wish.id) ?? new Vector3(item.slot.x, item.slot.y, item.slot.z);
         v.copy(p).project(camera);
         return {

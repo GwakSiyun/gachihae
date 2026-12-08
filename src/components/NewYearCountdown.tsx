@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { NEW_YEAR_MS } from '@/lib/sunrise/sunrise';
 
 export default function NewYearCountdown(): React.ReactNode {
   const [timeLeft, setTimeLeft] = useState<{
@@ -15,10 +16,7 @@ export default function NewYearCountdown(): React.ReactNode {
   useEffect(() => {
     const calculateTime = () => {
       const now = new Date();
-      const currentYear = now.getFullYear();
-      const targetDate = new Date(`${currentYear + 1}-01-01T00:00:00+09:00`);
-
-      const diff = targetDate.getTime() - now.getTime();
+      const diff = NEW_YEAR_MS - now.getTime();
 
       if (diff <= 0) {
         setTimeLeft({

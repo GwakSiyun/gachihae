@@ -1,14 +1,13 @@
 "use client";
 
 // 새벽 눈 마을 — v1 메인 장면 (카메라 고정, v2 부터 캐릭터를 따라가는 3인칭)
-// 구성: 하늘 그라데이션(셰이더 구) + 별 + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 소원등 광장(SkyDeck) + 보신각(BosingakPlace) + 강·다리 + 눈 소나무·길가 석등(바닥 불빛) + 하늘 소원 등불(SkyLanterns — 서버 목록 + 방금 날린 내 등불) + 강 소원등(RiverLanterns)·강가 팻말
+// 구성: 하늘·별·해·조명(DayCycle) + 먼 능선 실루엣 2겹 + 마을 바닥(village/VillageGround) + 소원등 광장(SkyDeck) + 보신각(BosingakPlace) + 강·다리 + 눈 소나무·길가 석등(바닥 불빛) + 하늘 소원 등불(SkyLanterns — 서버 목록 + 방금 날린 내 등불) + 강 소원등(RiverLanterns)·강가 팻말
 // 장소(보신각·소원등 광장 등)는 다음 PR들에서 하나씩 올린다
 // 성능 원칙: 그림자 없음 · 텍스처·이미지 파일 없음(빛 번짐도 셰이더 계산) · 조명 2개 · 픽셀 비율 최대 1.5, 느리면 1로 자동
 // 에셋은 전부 코드로 만든 기본 도형 — 외부 3D 파일·라이선스 대상 없음
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
-  BackSide,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -21,6 +20,7 @@ import PerfOverlay, {
   type QualityStatus,
 } from "./PerfOverlay";
 import { MEASURE_SECONDS, WARMUP_SECONDS, nextDpr, startDpr } from "./quality";
+import DayCycle from "./DayCycle";
 import VillageGround from "./village/VillageGround";
 import { VILLAGE_CAMERA } from "./village/camera";
 import BosingakPlace from "./village/BosingakPlace";
@@ -48,64 +48,9 @@ import {
 import { bellPathAroundBridge } from "./village/riverLayout";
 import { Stairs, StoneTerrace } from "./village/Terrace";
 
-const SKY_TOP = new Color("#0b1530");
-const SKY_MID = new Color("#26306a");
-const SKY_HORIZON = new Color("#8a4f6a");
-const SKY_GLOW = new Color("#f29350");
-const FOG = "#5b5488"; // 예전 #3a3560 은 너무 어두워 먼 산·건물이 검게 물들었다
 
 // 마을을 비스듬히 내려다보는 고정 카메라 (콘셉트 이미지처럼 위에서 앞쪽으로)
 const CAMERA_POSITION = new Vector3(...VILLAGE_CAMERA.position);
-
-// 하늘: 안쪽에서 보는 큰 구. 높이(y)에 따라 남색 → 보라 → 지평선, 앞쪽(해 뜨는 방향 -z) 지평선만 주황빛
-const skyVertex = /* glsl */ `
-  varying vec3 vDir;
-  void main() {
-    vDir = normalize(position);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-  }
-`;
-const skyFragment = /* glsl */ `
-  uniform vec3 uTop;
-  uniform vec3 uMid;
-  uniform vec3 uHorizon;
-  uniform vec3 uGlow;
-  varying vec3 vDir;
-  void main() {
-    float h = vDir.y;
-    vec3 color = mix(uHorizon, uMid, smoothstep(-0.02, 0.22, h));
-    color = mix(color, uTop, smoothstep(0.22, 0.75, h));
-    float front = max(dot(vDir, vec3(0.0, 0.0, -1.0)), 0.0);
-    float glow = pow(front, 3.0) * (1.0 - smoothstep(-0.05, 0.3, h));
-    color = mix(color, uGlow, glow * 0.85);
-    gl_FragColor = vec4(color, 1.0);
-  }
-`;
-
-function Sky(): React.ReactNode {
-  const uniforms = useMemo(
-    () => ({
-      uTop: { value: SKY_TOP },
-      uMid: { value: SKY_MID },
-      uHorizon: { value: SKY_HORIZON },
-      uGlow: { value: SKY_GLOW },
-    }),
-    [],
-  );
-  return (
-    <mesh>
-      <sphereGeometry args={[90, 24, 12]} />
-      <shaderMaterial
-        vertexShader={skyVertex}
-        fragmentShader={skyFragment}
-        uniforms={uniforms}
-        side={BackSide}
-        depthWrite={false}
-        fog={false}
-      />
-    </mesh>
-  );
-}
 
 /** 고정 시드 난수 — 새로고침해도 별·능선 모양이 같게 */
 function seeded(seed: number): () => number {
@@ -114,39 +59,6 @@ function seeded(seed: number): () => number {
     s = (s * 16807) % 2147483647;
     return (s - 1) / 2147483646;
   };
-}
-
-const STAR_COUNT = 260;
-
-function Stars(): React.ReactNode {
-  const geometry = useMemo((): BufferGeometry => {
-    const rand = seeded(7);
-    const positions = new Float32Array(STAR_COUNT * 3);
-    for (let i = 0; i < STAR_COUNT; i++) {
-      const theta = rand() * Math.PI * 2;
-      const y = 0.15 + rand() * 0.85; // 지평선 근처엔 별 없음(새벽빛)
-      const r = Math.sqrt(1 - y * y);
-      positions[i * 3] = Math.cos(theta) * r * 80;
-      positions[i * 3 + 1] = y * 80;
-      positions[i * 3 + 2] = Math.sin(theta) * r * 80;
-    }
-    const g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(positions, 3));
-    return g;
-  }, []);
-
-  return (
-    <points geometry={geometry}>
-      <pointsMaterial
-        color="#dfe6ff"
-        size={1.6}
-        sizeAttenuation={false}
-        transparent
-        opacity={0.8}
-        fog={false}
-      />
-    </points>
-  );
 }
 
 /**
@@ -332,17 +244,8 @@ export default function VillageScene({
         onCreated={(): void => emitSceneStage("drawing")}
       >
         <FirstFrames />
-        <fog attach="fog" args={[FOG, 30, 110]} />
-        {/* three.js 조명은 물리 단위라 세기가 약 1/π로 들어감 → 예전 0.9는 언덕이 거의 검게 나왔다 */}
-        {/* 거의 흰 하늘빛 + 앞 오른쪽에서 오는 주황 새벽빛 — 눈은 희게, 돌은 회색으로 (예전 라벤더빛 조명은 모든 걸 보라로 물들였다) */}
-        <hemisphereLight args={["#e2e4ff", "#5d5878", 2.4]} />
-        <directionalLight
-          color="#ffb27a"
-          intensity={1.3}
-          position={[12, 8, 10]}
-        />
-        <Sky />
-        <Stars />
+        {/* 하늘·안개·조명·별·해 — 평소 새벽, 새해에 해가 뜸 */}
+        <DayCycle />
         <Ridges />
         <VillageGround />
         <SkyDeck />
