@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { applyEmote, applyPose, clearPeers, getPeer, getPeerRoster, parsePeerProfile, parsePose, removePeer, stepPeer, upsertPeer, type Peer } from "./peers";
+import { FALLBACK_PEER_NAME, applyEmote, applyPose, clearPeers, getPeer, getPeerRoster, parsePeerProfile, parsePose, removePeer, stepPeer, upsertPeer, type Peer } from "./peers";
 
 const profile = { name: "곽시윤", gender: "male", colorId: "" } as const;
 
@@ -12,11 +12,20 @@ describe("받은 값 검사", () => {
     expect(parsePose(null)).toBeNull();
   });
 
-  it("프로필: 이름은 제어문자 제거·10자 제한, 성별이 틀리면 버림", () => {
+  it("프로필: 이름은 정리해서 쓰고, 성별이 틀리면 버림", () => {
     expect(parsePeerProfile({ name: " 곽" + String.fromCharCode(0x200b) + "시윤 ", gender: "female", colorId: "x" })?.name).toBe("곽시윤");
-    expect(parsePeerProfile({ name: "가나다라마바사아자차카타", gender: "male", colorId: "" })?.name).toHaveLength(10);
     expect(parsePeerProfile({ name: "곽시윤", gender: "cat", colorId: "" })).toBeNull();
-    expect(parsePeerProfile({ name: String.fromCharCode(0x200b), gender: "male", colorId: "" })).toBeNull();
+    expect(parsePeerProfile({ name: 123, gender: "male", colorId: "" })).toBeNull();
+  });
+
+  it("프로필: 길이·금지어·개인정보에 걸린 이름은 사람은 보이되 이름만 바꿈", () => {
+    const fallback = (name: string): string | undefined => parsePeerProfile({ name, gender: "male", colorId: "" })?.name;
+    expect(fallback("가나다라마바사아자차카타")).toBe(FALLBACK_PEER_NAME);
+    expect(fallback("가")).toBe(FALLBACK_PEER_NAME);
+    expect(fallback(String.fromCharCode(0x200b))).toBe(FALLBACK_PEER_NAME);
+    expect(fallback("시 발")).toBe(FALLBACK_PEER_NAME);
+    expect(fallback("a@b.com")).toBe(FALLBACK_PEER_NAME);
+    expect(fallback("포근한 눈송이")).toBe("포근한 눈송이");
   });
 });
 

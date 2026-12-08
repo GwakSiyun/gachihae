@@ -2,6 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { NICKNAME_MAX, NICKNAME_MIN } from '@/lib/player/profile';
+import { NICKNAME_REJECT_MESSAGES, checkNickname } from '@/lib/wishes/moderation';
 import { pickNickname } from '@/lib/wishes/nickname';
 import Lantern from './scene/Lantern';
 
@@ -31,7 +32,10 @@ export default function Onboarding({
   const scale = useSyncExternalStore(onResize, fitScale, (): number => 1);
   const inputRef = useRef<HTMLInputElement>(null);
   const length = nickname.trim().length;
-  const valid = length >= NICKNAME_MIN && length <= NICKNAME_MAX;
+  // 2~10자 + 개인정보·금지어 검사 — 소원 서버와 같은 규칙 (다른 사람 화면에도 이 이름이 보임)
+  const check = checkNickname(nickname);
+  const valid = check.ok;
+  const rejectNote = !check.ok && check.reason !== 'length' ? NICKNAME_REJECT_MESSAGES[check.reason] : null;
 
   const handleRandomize = (): void => {
     setNickname(pickNickname(Math.random));
@@ -39,7 +43,7 @@ export default function Onboarding({
 
   const handleStart = (): void => {
     if (!valid) return;
-    onComplete({ nickname, gender });
+    onComplete({ nickname: check.nickname, gender });
   };
 
   return (
@@ -120,7 +124,7 @@ export default function Onboarding({
             id="nickname-rule"
             className={`mt-3 text-sm transition-colors ${valid ? 'text-sub' : 'font-semibold text-[#ff8a7a]'}`}
           >
-            닉네임은 2~10자로 정해 주세요 ({length}/{NICKNAME_MAX})
+            {rejectNote ?? `닉네임은 ${NICKNAME_MIN}~${NICKNAME_MAX}자로 정해 주세요 (${length}/${NICKNAME_MAX})`}
           </p>
           <button
             type="button"

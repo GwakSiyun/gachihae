@@ -2,7 +2,7 @@
 // 위치처럼 매 프레임 쓰는 값은 React 상태가 아니라 이 저장소 객체를 3D 장면이 직접 읽는다. 사람이 들고 나는 것만 React 에 알림.
 import { hanbokColorById, isGender, type Gender } from "../../components/scene/character/characterLook";
 import { emoteCoolingDown, type EmoteId, type EmoteSignal } from "../emotes/emotes";
-import { NICKNAME_MAX } from "../player/profile";
+import { checkNickname } from "../wishes/moderation";
 
 export interface PeerProfile {
   name: string;
@@ -57,18 +57,16 @@ export function parsePose(data: unknown): PeerPose | null {
   return { x, z, facing: f };
 }
 
-/** 안 보이는 제어·방향·공백 문자 (U+0000~001F, 007F, 200B~200F, 2028~202E, 2066~2069, FEFF) */
-const INVISIBLE = new RegExp("[\\u0000-\\u001f\\u007f\\u200b-\\u200f\\u2028-\\u202e\\u2066-\\u2069\\ufeff]", "g");
+/** 이름이 길이·개인정보·금지어 검사에 걸리면 대신 보여 줄 이름 — 사람은 그대로 보이고 이름만 바뀜 */
+export const FALLBACK_PEER_NAME = "새해 손님";
 
 export function parsePeerProfile(data: unknown): PeerProfile | null {
   if (typeof data !== "object" || data === null) return null;
   const o = data as Record<string, unknown>;
   if (typeof o.name !== "string" || !isGender(o.gender)) return null;
-  // 보이지 않는 제어문자 제거 · 길이 제한 — 남이 보낸 이름이라 화면에 그대로 믿고 쓰지 않는다
-  const name = Array.from(o.name.replace(INVISIBLE, "").trim())
-    .slice(0, NICKNAME_MAX)
-    .join("");
-  if (!name) return null;
+  // 남이 보낸 이름은 믿지 않고 닉네임 검사(정리·2~10자·개인정보·금지어)를 서버 소원과 같은 규칙으로 다시 한다
+  const checked = checkNickname(o.name);
+  const name = checked.ok ? checked.nickname : FALLBACK_PEER_NAME;
   return { name, gender: o.gender, colorId: hanbokColorById(typeof o.colorId === "string" ? o.colorId : "").id };
 }
 
