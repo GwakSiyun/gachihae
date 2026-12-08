@@ -2,17 +2,40 @@
 
 // 부적 받기 창 — ① 종류(건강·연애·취업·재물) 고르기 → ② 그 종류의 4장 중 랜덤 1장 보여 주기.
 // 이미지는 미리 줄여 둔 가벼운 webp(public/charms)라 Next 이미지 최적화 없이 바로 보여 준다.
-// [다시 뽑기]는 방금 나온 장을 빼고 뽑고, 횟수 제한은 없음. 이미지 저장·공유는 다음 PR.
+// [다시 뽑기]는 방금 나온 장을 빼고 뽑고, 횟수 제한은 없음. [부적 저장]은 원본 PNG를 내려받고, [공유]는 이미지째 공유창(폰) · 안 되면 링크 복사(PC).
 import Image from "next/image";
 import { useEffect, useId, useState } from "react";
 import { CHARM_KINDS, allCharmImageSrcs, kindInfo, pickCharm, charmImageSrc, type Charm, type CharmKind } from "@/lib/charms/charms";
 import { onCharmOpen } from "@/lib/charms/charmEvents";
+import { charmFileName, charmOriginalSrc, shareCharm, type ShareResult } from "@/lib/charms/charmShare";
 import { onZone } from "@/lib/player/zones";
+
+const QUIET_BUTTON = "rounded-xl bg-white/10 py-3 ring-1 ring-white/15 transition active:scale-95";
+
+const SHARE_MESSAGE: Record<ShareResult, string | null> = {
+  shared: null,
+  copied: "링크를 복사했어요",
+  cancelled: null,
+  failed: "공유하지 못했어요. 잠시 뒤 다시 해 주세요",
+};
+
+/** 원본 이미지를 받아 File 로 (실패하면 null) */
+async function fetchCharmFile(charm: Charm): Promise<File | null> {
+  try {
+    const res = await fetch(charmOriginalSrc(charm));
+    if (!res.ok) return null;
+    return new File([await res.blob()], charmFileName(charm), { type: "image/png" });
+  } catch {
+    return null;
+  }
+}
 
 export default function CharmShopModal(): React.ReactNode {
   const titleId = useId();
   const [open, setOpen] = useState<boolean>(false);
   const [charm, setCharm] = useState<Charm | null>(null);
+  const [busy, setBusy] = useState<boolean>(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(
     (): (() => void) =>
@@ -35,7 +58,41 @@ export default function CharmShopModal(): React.ReactNode {
   if (!open) return null;
 
   const close = (): void => setOpen(false);
-  const draw = (kind: CharmKind, exclude?: number): void => setCharm(pickCharm(kind, Math.random, exclude));
+  const draw = (kind: CharmKind, exclude?: number): void => {
+    setNotice(null);
+    setCharm(pickCharm(kind, Math.random, exclude));
+  };
+
+  // 저장 — 원본을 받아 파일로 내려받음 (아이폰은 [공유] → "이미지 저장"으로도 가능)
+  const save = async (c: Charm): Promise<void> => {
+    setBusy(true);
+    setNotice(null);
+    const file = await fetchCharmFile(c);
+    if (file) {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      a.click();
+      window.setTimeout((): void => URL.revokeObjectURL(url), 10000);
+    } else {
+      setNotice("저장하지 못했어요. 잠시 뒤 다시 해 주세요");
+    }
+    setBusy(false);
+  };
+
+  const share = async (c: Charm): Promise<void> => {
+    setBusy(true);
+    setNotice(null);
+    const file = await fetchCharmFile(c);
+    const result = await shareCharm(c, file, {
+      share: typeof navigator.share === "function" ? (d): Promise<void> => navigator.share(d) : undefined,
+      canShare: typeof navigator.canShare === "function" ? (d): boolean => navigator.canShare(d) : undefined,
+      writeText: navigator.clipboard ? (t): Promise<void> => navigator.clipboard.writeText(t) : undefined,
+    });
+    setNotice(SHARE_MESSAGE[result]);
+    setBusy(false);
+  };
 
   return (
     <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/45 px-4" onClick={close}>
@@ -71,22 +128,45 @@ export default function CharmShopModal(): React.ReactNode {
               unoptimized
               className="mx-auto max-h-[55dvh] w-auto rounded-xl shadow-lg"
             />
-            <div className="grid grid-cols-2 gap-2 text-sm font-bold">
+            {/* 금빛 하나(저장) · 회색 둘 · 글자 링크 하나 — 눈이 저장으로 먼저 가게 */}
+            <div className="space-y-2 text-sm font-bold">
               <button
                 type="button"
-                onClick={(): void => draw(charm.kind, charm.number)}
-                className="rounded-xl bg-[#c4302b] py-3 text-white transition active:scale-95"
+                disabled={busy}
+                onClick={(): void => void save(charm)}
+                className="w-full rounded-xl bg-[#f0b35a] py-3.5 text-[#2a1a06] transition active:scale-[0.98] disabled:opacity-60"
               >
-                다시 뽑기
+                부적 저장
               </button>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={(): void => void share(charm)}
+                  className={`${QUIET_BUTTON} disabled:opacity-60`}
+                >
+                  공유
+                </button>
+                <button type="button" onClick={(): void => draw(charm.kind, charm.number)} className={QUIET_BUTTON}>
+                  다시 뽑기
+                </button>
+              </div>
               <button
                 type="button"
-                onClick={(): void => setCharm(null)}
-                className="rounded-xl bg-white/10 py-3 ring-1 ring-white/15 transition active:scale-95"
+                onClick={(): void => {
+                  setNotice(null);
+                  setCharm(null);
+                }}
+                className="w-full py-1.5 text-xs font-medium text-sub underline-offset-2 hover:underline"
               >
-                다른 부적
+                다른 종류 부적 보기
               </button>
             </div>
+            {notice && (
+              <p role="status" className="text-center text-xs text-sub">
+                {notice}
+              </p>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-2.5">
