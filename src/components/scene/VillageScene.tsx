@@ -30,6 +30,7 @@ import FoodStall from "./village/FoodStall";
 import ArchBridge from "./village/ArchBridge";
 import PathLanterns from "./village/PathLanterns";
 import PlayerController from "./player/PlayerController";
+import StonePath from "./village/StonePath";
 import RemotePlayers from "./player/RemotePlayers";
 import RiverLanterns from "./village/RiverLanterns";
 import { RIVER_SIGN } from "./village/riverLanternLayout";
@@ -38,7 +39,6 @@ import SkyLanterns from "./village/SkyLanterns";
 import SnowPines from "./village/SnowPines";
 import type { PublicWish } from "@/lib/wishes/types";
 import River from "./village/River";
-import { PALETTE } from "./village/palette";
 import {
   BELL_DECK_PATH_HALF,
   BELL_PLACE,
@@ -204,39 +204,18 @@ function makeRidge(
   return g;
 }
 
-/** 돌길 판 가운데 높이 — 윗면 0.07: 돌 광장 테두리(0.08)·쉼터(0.1) 밑으로 들어가게 (같은 높이로 겹치면 깜빡이고, 위로 올라오면 어색함) */
-const PATH_Y = 0.04;
-
 /** 돌 광장 → 보신각 돌길(다리 앞뒤 두 토막, 물 위로 지나가지 않게) + 보신각 ↔ 소원등 광장 돌길 — 색은 모든 길 같은 PALETTE.path */
 function BellPath(): React.ReactNode {
   const segments = useMemo(() => bellPathAroundBridge(), []);
   const toDeck = useMemo(() => bellDeckPath(), []);
   return (
     <>
-      {segments.map((seg) => (
-        <mesh
-          key={seg.center[1]}
-          position={[seg.center[0], PATH_Y, seg.center[1]]}
-          rotation={[0, seg.rotationY, 0]}
-        >
-          <boxGeometry args={[2.2, 0.06, seg.length]} />
-          <meshLambertMaterial color={PALETTE.path} />
-        </mesh>
+      {segments.map((seg, i) => (
+        <StonePath key={seg.center[1]} center={seg.center} rotationY={seg.rotationY} width={2.2} length={seg.length} seed={41 + i} />
       ))}
       {/* 다른 길과 같은 높이 (높이 차가 있으면 겹친 곳에 각진 턱이 보임) — 겹친 곳은 "항상 뒤에 그리기"로 깜빡임 방지,
           색이 같아 한 길로 이어져 보임 */}
-      <mesh
-        position={[toDeck.center[0], PATH_Y, toDeck.center[1]]}
-        rotation={[0, toDeck.rotationY, 0]}
-      >
-        <boxGeometry args={[BELL_DECK_PATH_HALF * 2, 0.06, toDeck.length]} />
-        <meshLambertMaterial
-          color={PALETTE.path}
-          polygonOffset
-          polygonOffsetFactor={1}
-          polygonOffsetUnits={2}
-        />
-      </mesh>
+      <StonePath center={toDeck.center} rotationY={toDeck.rotationY} width={BELL_DECK_PATH_HALF * 2} length={toDeck.length} seed={53} />
     </>
   );
 }

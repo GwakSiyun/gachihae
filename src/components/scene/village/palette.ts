@@ -8,6 +8,7 @@ export const PALETTE = {
   stoneDark: "#8a889c",
   stoneCap: "#c8c6d3",
   path: "#a19eb2",
+  pathGap: "#5d5973", // 돌길 돌 사이 틈(흙·눈 그늘)
   paving: "#cbc8d6",
   pavingInner: "#d9d6e2",
   riverBank: "#7d7a92",

@@ -9,6 +9,7 @@ import { PALETTE } from "./palette";
 import { CHARM_SHOP, CHARM_SIGN, charmShopPath } from "./places";
 import { makeRoofGeometry, makeSnowyRoofGeometry, type RoofShape } from "./roofGeometry";
 import Signpost from "./Signpost";
+import StonePath from "./StonePath";
 
 const C = {
   wall: "#6b4430",
@@ -26,7 +27,6 @@ const C = {
 
 const BASE_H = 0.25; // 돌 기단 높이
 const WALL_H = 2.5;
-const PATH_Y = 0.04; // 돌길 판 가운데 높이 (다른 돌길과 같게)
 const ROOF_SHAPE: RoofShape = {
   width: CHARM_SHOP.halfWidth * 2 + 1.2, // 용마루 방향(돌린 뒤 z)
   depth: CHARM_SHOP.halfDepth * 2 + 1.2,
@@ -133,10 +133,7 @@ export default function CharmShop(): React.ReactNode {
         <Roof />
         <Front />
       </group>
-      <mesh position={[path.center[0], PATH_Y, path.center[1]]} rotation={[0, path.rotationY, 0]}>
-        <boxGeometry args={[1.5, 0.06, path.length]} />
-        <meshLambertMaterial color={PALETTE.path} />
-      </mesh>
+      <StonePath center={path.center} rotationY={path.rotationY} width={1.5} length={path.length} seed={11} />
       <Signpost
         title="부적 상점"
         sub="새해 부적을 받아 가세요"
