@@ -7,7 +7,7 @@ import Image from "next/image";
 import { useEffect, useId, useState } from "react";
 import { CHARM_KINDS, allCharmImageSrcs, kindInfo, pickCharm, charmImageSrc, type Charm, type CharmKind } from "@/lib/charms/charms";
 import { onCharmOpen } from "@/lib/charms/charmEvents";
-import { charmFileName, charmOriginalSrc, shareCharm, type ShareResult } from "@/lib/charms/charmShare";
+import { charmFileName, charmOriginalSrc, saveCharm, shareCharm, type ShareResult } from "@/lib/charms/charmShare";
 import { onZone } from "@/lib/player/zones";
 
 const QUIET_BUTTON = "rounded-xl bg-white/10 py-3 ring-1 ring-white/15 transition active:scale-95";
@@ -28,6 +28,16 @@ async function fetchCharmFile(charm: Charm): Promise<File | null> {
   } catch {
     return null;
   }
+}
+
+/** 파일 내려받기 (PC) */
+function downloadFile(file: File): void {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = file.name;
+  a.click();
+  window.setTimeout((): void => URL.revokeObjectURL(url), 10000);
 }
 
 export default function CharmShopModal(): React.ReactNode {
@@ -63,18 +73,18 @@ export default function CharmShopModal(): React.ReactNode {
     setCharm(pickCharm(kind, Math.random, exclude));
   };
 
-  // 저장 — 원본을 받아 파일로 내려받음 (아이폰은 [공유] → "이미지 저장"으로도 가능)
+  // 저장 — 폰은 공유창의 "이미지 저장"(사진첩), PC는 파일 내려받기
   const save = async (c: Charm): Promise<void> => {
     setBusy(true);
     setNotice(null);
     const file = await fetchCharmFile(c);
     if (file) {
-      const url = URL.createObjectURL(file);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = file.name;
-      a.click();
-      window.setTimeout((): void => URL.revokeObjectURL(url), 10000);
+      await saveCharm(file, {
+        preferShare: window.matchMedia("(pointer: coarse)").matches,
+        share: typeof navigator.share === "function" ? (d): Promise<void> => navigator.share(d) : undefined,
+        canShare: typeof navigator.canShare === "function" ? (d): boolean => navigator.canShare(d) : undefined,
+        download: downloadFile,
+      });
     } else {
       setNotice("저장하지 못했어요. 잠시 뒤 다시 해 주세요");
     }
