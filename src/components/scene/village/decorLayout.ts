@@ -190,7 +190,7 @@ export function pathLanternSpots(): Vec2[] {
   // 광장 둘레 6개 — 좌우 대칭 3쌍: 보신각 돌길 양옆(뒤) · 양옆 · 앞 양쪽
   // 각도는 x 축 기준, -z(뒤)가 270°. 짝은 (θ, 180° - θ) 로 거울 대칭
   const deg = Math.PI / 180;
-  const half = [-65, 20, 50]; // 오른쪽 쪽 각도: 뒤(돌길 옆) · 옆(왼쪽은 부적 상점 돌길을 비켜 160°) · 앞
+  const half = [-65, -20, 50]; // 오른쪽 쪽 각도: 뒤(돌길 옆) · 옆(왼쪽은 부적 상점 돌길 오른쪽 200°, 길 왼쪽 160° 자리는 부적 팻말) · 앞
   const angles = half.flatMap((a) => [a * deg, (180 - a) * deg]);
   for (const ang of angles) {
     candidates.push([PLAZA.center[0] + Math.cos(ang) * (PLAZA.radius + 0.7), PLAZA.center[1] + Math.sin(ang) * (PLAZA.radius + 0.7)]);

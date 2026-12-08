@@ -61,9 +61,12 @@ export function charmShopFrontX(): number {
   return CHARM_SHOP.center[0] + CHARM_SHOP.halfDepth + CHARM_SHOP.counter;
 }
 
-/** 부적 상점 안내 팻말 — 돌길 위쪽(+z) 옆, 광장 쪽을 봄 */
+/** 부적 상점 안내 팻말 — 돌길 왼쪽(+z) 광장 둘레, 광장 석등이 있던 자리(160°). 석등은 길 오른쪽으로 옮김 (decorLayout) */
 export const CHARM_SIGN = {
-  position: [charmShopFrontX() + 1.4, CHARM_SHOP.center[1] + CHARM_SHOP.halfWidth + 0.3] as Vec2,
+  position: [
+    PLAZA.center[0] + Math.cos((160 * Math.PI) / 180) * (PLAZA.radius + 0.7),
+    PLAZA.center[1] + Math.sin((160 * Math.PI) / 180) * (PLAZA.radius + 0.7),
+  ] as Vec2,
   rotationY: Math.PI / 2,
   halfWidth: 0.875,
 };
