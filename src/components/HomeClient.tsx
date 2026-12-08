@@ -13,6 +13,7 @@ import MyWishes from "@/components/wish/MyWishes";
 import WishCard from "@/components/wish/WishCard";
 import WishComposer from "@/components/wish/WishComposer";
 import CharmShopModal from "@/components/charm/CharmShopModal";
+import RealtimeBridge from "@/components/realtime/RealtimeBridge";
 import CookingModal from "@/components/cooking/CookingModal";
 import Onboarding from "@/components/Onboarding";
 import NewYearCountdown from "@/components/NewYearCountdown";
@@ -53,6 +54,7 @@ export default function HomeClient({ wishes, riverWishes }: { wishes: PublicWish
       <WishCard />
       <CharmShopModal />
       <CookingModal />
+      <RealtimeBridge />
 
       <LoadingScreen />
     </>
