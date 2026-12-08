@@ -5,11 +5,10 @@
 // 밀대 위치는 매 프레임 바뀌므로 ref 로 SVG 속성을 직접 고친다.
 import { useEffect, useRef } from "react";
 import { doughPath } from "@/lib/dumpling/doughShape";
-
-export type DoughPhase = "ready" | "rolling" | "miss" | "done";
+import type { StepPhase } from "@/lib/dumpling/steps";
 
 interface DoughStageProps {
-  phase: DoughPhase;
+  phase: StepPhase;
   /** 밀기가 끝났을 때 */
   onRollEnd: () => void;
 }
@@ -52,7 +51,7 @@ export default function DoughStage({ phase, onRollEnd }: DoughStageProps): React
       );
       return (): void => anim?.cancel();
     }
-    if (phase !== "rolling") return;
+    if (phase !== "acting") return;
     const t0 = performance.now();
     let frame = 0;
     const tick = (now: number): void => {
