@@ -30,8 +30,15 @@ describe("받은 값 검사", () => {
 });
 
 describe("부드럽게 이어 그리기", () => {
+  it("parsePose 는 보낸 시각(t)도 읽고 이상한 값은 버린다", () => {
+    expect(parsePose({ x: 1, z: 2, f: 0, t: 1700000000000 })?.sentAt).toBe(1700000000000);
+    expect(parsePose({ x: 1, z: 2, f: 0 })?.sentAt).toBeUndefined();
+    expect(parsePose({ x: 1, z: 2, f: 0, t: "abc" })?.sentAt).toBeUndefined();
+    expect(parsePose({ x: 1, z: 2, f: 0, t: -5 })?.sentAt).toBeUndefined();
+  });
+
   const snap = (at: number, x: number, z = 0, facing = 0): PoseSnapshot => ({ at, x, z, facing });
-  const peerWith = (snaps: PoseSnapshot[]): Peer => ({ id: "a", profile, x: 0, z: 0, facing: 0, speed: 0, snaps, emote: null, emoteAt: null, placed: true });
+  const peerWith = (snaps: PoseSnapshot[]): Peer => ({ id: "a", profile, x: 0, z: 0, facing: 0, speed: 0, snaps, offsets: [], emote: null, emoteAt: null, placed: true });
 
   it("지연만큼 과거 시각의 앞뒤 두 위치 사이를 일정하게 이음 (순간이동·멈칫 없이)", () => {
     const snaps = [snap(1000, 0), snap(1200, 1), snap(1400, 2)];
@@ -62,6 +69,34 @@ describe("부드럽게 이어 그리기", () => {
     // 시작·끝 위치는 정확히 지난다
     expect(poseAt(snaps, INTERP_DELAY_MS + 2000)?.x).toBeCloseTo(6, 6);
     expect(poseAt(snaps, INTERP_DELAY_MS + 2000)?.z).toBeCloseTo(0, 6);
+  });
+
+  it("통신이 늦거나 몰려 와도 보낸 시각 기준이라 간격이 고르다", () => {
+    clearPeers();
+    upsertPeer("j", profile);
+    // 1초 간격으로 보냈지만 받은 시각은 들쭉날쭉 (지연 100·350·100·600ms), 받는 기기 시계는 보낸 기기보다 5000ms 앞
+    const sent = [1000, 2000, 3000, 4000];
+    const delay = [100, 350, 100, 600];
+    sent.forEach((t, i) => applyPose("j", { x: i, z: 0, facing: 0, sentAt: t }, t + 5000 + (delay[i] ?? 0)));
+    const ats = getPeer("j")?.snaps.map((s) => s.at) ?? [];
+    const gaps = ats.slice(1).map((at, i) => at - (ats[i] ?? 0));
+    expect(gaps).toEqual([1000, 1000, 1000]);
+  });
+
+  it("순서가 바뀌어 온 메시지도 시간이 거꾸로 가지 않는다", () => {
+    clearPeers();
+    upsertPeer("k", profile);
+    applyPose("k", { x: 0, z: 0, facing: 0, sentAt: 2000 }, 7000);
+    applyPose("k", { x: 1, z: 0, facing: 0, sentAt: 1000 }, 7100);
+    const ats = getPeer("k")?.snaps.map((s) => s.at) ?? [];
+    expect((ats[1] ?? 0) > (ats[0] ?? 0)).toBe(true);
+  });
+
+  it("보낸 시각이 없는 옛 메시지는 받은 시각을 쓴다", () => {
+    clearPeers();
+    upsertPeer("m", profile);
+    applyPose("m", { x: 0, z: 0, facing: 0 }, 4321);
+    expect(getPeer("m")?.snaps[0]?.at).toBe(4321);
   });
 
   it("새 위치가 아직 안 왔으면(멈춤·지연) 마지막 위치에 서 있음, 너무 오래된 때는 첫 위치", () => {

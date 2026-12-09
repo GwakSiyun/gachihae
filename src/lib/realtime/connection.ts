@@ -34,7 +34,7 @@ export function connectVillage(profile: PlayerProfile): () => void {
     let last: SentPose = { x: Number.NaN, z: Number.NaN, f: Number.NaN, at: Number.NaN };
     const sendPos = (now: number): void => {
       last = { x: playerState.x, z: playerState.z, f: playerState.facing, at: now };
-      void channel.publish("pos", { x: round(last.x), z: round(last.z), f: round(last.f) });
+      void channel.publish("pos", { x: round(last.x), z: round(last.z), f: round(last.f), t: now });
     };
     let lastJoinReply = 0;
 
