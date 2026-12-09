@@ -1,6 +1,7 @@
 // 같은 마을에 있는 다른 사람들 — 순수 로직 (받은 값 검사 · 부드럽게 따라가기 · 저장소). Ably 연결은 connection.ts.
 // 위치처럼 매 프레임 쓰는 값은 React 상태가 아니라 이 저장소 객체를 3D 장면이 직접 읽는다. 사람이 들고 나는 것만 React 에 알림.
 import { hanbokColorById, isGender, type Gender } from "../../components/scene/character/characterLook";
+import { interpDelayFor } from "./sendPolicy";
 import { emoteCoolingDown, type EmoteId, type EmoteSignal } from "../emotes/emotes";
 import { checkNickname } from "../wishes/moderation";
 
@@ -48,10 +49,25 @@ export interface Peer {
 /** 마을 밖 값은 버림 — 마을 반지름보다 넉넉한 한도 */
 const WORLD_LIMIT = 200;
 /**
- * 받은 위치를 이만큼(ms) 늦게 그림 — 위치는 1초마다 오므로(Ably 무료 한도 때문에 느리게 보냄), 바로 그리면 도착할 때마다 순간이동했다 멈추는 "뿅뿅"으로 보인다.
- * 조금 과거를 그리면 늘 앞뒤 두 위치가 있어 그 사이를 일정한 속도로 이어 그릴 수 있다. (보내는 간격 + 통신 흔들림 여유 — 보내는 간격을 바꾸면 이 값도 같이 본다)
+ * 받은 위치를 이만큼(ms) 늦게 그림 — 위치는 일정 간격으로 오므로, 바로 그리면 도착할 때마다 순간이동했다 멈추는 "뿅뿅"으로 보인다.
+ * 조금 과거를 그리면 늘 앞뒤 두 위치가 있어 그 사이를 일정한 속도로 이어 그릴 수 있다.
+ * 이 값은 가장 부드러운 경우(사람이 적어 0.2초마다 올 때)의 기본값이고, 사람이 많아 보내는 간격이 길어지면 sendPolicy.interpDelayFor 에 맞춰 늘어난다.
  */
-export const INTERP_DELAY_MS = 1500;
+export const INTERP_DELAY_MS = 450;
+/** 지연을 바꿀 때 한꺼번에 바꾸면 움직임이 튀므로 1초에 이만큼(ms)씩만 옮긴다 */
+const DELAY_SLEW_MS_PER_SEC = 500;
+let currentDelay = INTERP_DELAY_MS;
+let delayAt = 0;
+
+/** 지금 쓸 지연 — 방 인원에 맞춘 목표 쪽으로 서서히 옮겨 감 */
+function interpDelayNow(now: number, playerCount: number): number {
+  const target = interpDelayFor(playerCount);
+  const elapsed = delayAt === 0 ? 0 : Math.min(0.25, Math.max(0, (now - delayAt) / 1000));
+  delayAt = now;
+  const step = DELAY_SLEW_MS_PER_SEC * elapsed;
+  currentDelay = currentDelay < target ? Math.min(target, currentDelay + step) : Math.max(target, currentDelay - step);
+  return currentDelay;
+}
 /** 이 거리(m)보다 멀리 떨어진 두 위치 사이는 이어 그리지 않고 바로 옮김 (끊겼다 돌아왔을 때 벽·강을 가로지르지 않게) */
 const SNAP_DISTANCE = 6;
 /** 보관하는 위치 개수 */
@@ -104,11 +120,11 @@ function hermiteWeights(k: number): { h00: number; h10: number; h01: number; h11
 }
 
 /** 지금 시각 now(ms)에 그릴 위치 — 이미 받은 위치들 중 (now − 지연) 시각 앞뒤 두 값 사이를 이음 */
-export function poseAt(snaps: readonly PoseSnapshot[], now: number): PeerPose | null {
+export function poseAt(snaps: readonly PoseSnapshot[], now: number, delay: number = INTERP_DELAY_MS): PeerPose | null {
   const first = snaps[0];
   const last = snaps[snaps.length - 1];
   if (!first || !last) return null;
-  const t = now - INTERP_DELAY_MS;
+  const t = now - delay;
   if (t <= first.at) return first;
   if (t >= last.at) return last; // 새 위치가 아직 안 옴 (멈췄거나 늦음) — 제자리 유지
   for (let i = snaps.length - 1; i > 0; i--) {
@@ -134,7 +150,7 @@ export function poseAt(snaps: readonly PoseSnapshot[], now: number): PeerPose | 
 /** 한 프레임(dt 초): 그릴 위치를 구하고 걷는 빠르기도 계산 */
 export function stepPeer(peer: Peer, dt: number, now: number = Date.now()): void {
   if (!peer.placed) return;
-  const pose = poseAt(peer.snaps, now);
+  const pose = poseAt(peer.snaps, now, interpDelayNow(now, peers.size + 1));
   if (!pose) return;
   const moved = Math.hypot(pose.x - peer.x, pose.z - peer.z);
   peer.x = pose.x;
