@@ -15,8 +15,8 @@ export const metadata: Metadata = {
   keywords: ["새해 소원", "소원 등불", "소원 등불 날리기", "온라인 해맞이", "2027 해맞이", "새해 소원 빌기", "같이해맞이"],
   // ?from=instagram 같은 주소가 따로 수집되지 않게 대표 주소 지정
   alternates: { canonical: "/" },
-  // 네이버 서치어드바이저 소유 확인 자리 — 배포 주소 확정 후 받은 값으로 채운다 (지금은 비워 둠)
-  // verification: { other: { "naver-site-verification": "" } },
+  // 네이버 서치어드바이저 소유 확인
+  verification: { other: { "naver-site-verification": "d4cd9962fa42afecd1fe0143775fdd12276d7b72" } },
   openGraph: {
     type: "website",
     url: "/",
