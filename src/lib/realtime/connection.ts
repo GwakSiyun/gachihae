@@ -5,20 +5,14 @@ import { setEmoteSender } from "../emotes/emoteState";
 import { parseEmote } from "../emotes/emotes";
 import { playerState } from "../player/playerState";
 import type { PlayerProfile } from "../player/profile";
+import { shouldSendPose, type SentPose } from "./sendPolicy";
 import { applyEmote, applyPose, clearPeers, parsePeerProfile, parsePose, removePeer, upsertPeer } from "./peers";
 
 export const VILLAGE_CHANNEL = "village";
-/**
- * 위치를 보내는 간격(ms) — 움직일 때만. 받는 쪽은 INTERP_DELAY_MS 늦게 이어 그려서 이 간격이어도 부드러움.
- * Ably 무료 한도(채널 발행 50개/초·시간당 25만 개·월 600만 개)에 맞춰 느리게 — 보낸 1개는 받는 사람 수만큼 또 세어진다.
- */
-const SEND_INTERVAL_MS = 1000;
-/** 안 움직이면 이 간격마다 한 번만 보냄 (막 들어온 사람에게는 아래 JOIN 응답으로 바로 알려 줌) */
-const HEARTBEAT_MS = 15000;
+/** 보낼지 살피는 간격(ms) — 실제 전송 간격은 sendPolicy 가 정한다(평소 1초, 꺾을 땐 바로) */
+const CHECK_INTERVAL_MS = 125;
 /** 새로 들어온 사람에게 내 자리를 알려 주는 최소 간격 — 한꺼번에 여럿 들어와도 폭주하지 않게 */
 const JOIN_REPLY_MIN_MS = 500;
-/** 이만큼 안 움직였으면 가만히 서 있는 것 */
-const MOVE_EPSILON = 0.05;
 
 function profileData(profile: PlayerProfile): { name: string; gender: string; colorId: string } {
   return { name: profile.nickname, gender: profile.gender, colorId: profile.colorId };
@@ -37,12 +31,10 @@ export function connectVillage(profile: PlayerProfile): () => void {
     const channel: RealtimeChannel = client.channels.get(VILLAGE_CHANNEL);
     const selfId = (): string | undefined => client?.auth.clientId;
 
-    let lastSent = { x: Number.NaN, z: Number.NaN, f: Number.NaN };
-    let lastAt = 0;
+    let last: SentPose = { x: Number.NaN, z: Number.NaN, f: Number.NaN, at: Number.NaN };
     const sendPos = (now: number): void => {
-      lastSent = { x: playerState.x, z: playerState.z, f: playerState.facing };
-      lastAt = now;
-      void channel.publish("pos", { x: round(lastSent.x), z: round(lastSent.z), f: round(lastSent.f) });
+      last = { x: playerState.x, z: playerState.z, f: playerState.facing, at: now };
+      void channel.publish("pos", { x: round(last.x), z: round(last.z), f: round(last.f) });
     };
     let lastJoinReply = 0;
 
@@ -90,13 +82,9 @@ export function connectVillage(profile: PlayerProfile): () => void {
     timer = setInterval((): void => {
       if (channel.state !== "attached") return;
       const now = Date.now();
-      const moved =
-        Math.hypot(playerState.x - lastSent.x, playerState.z - lastSent.z) > MOVE_EPSILON ||
-        Math.abs(playerState.facing - lastSent.f) > MOVE_EPSILON ||
-        Number.isNaN(lastSent.x);
-      if (!moved && now - lastAt < HEARTBEAT_MS) return;
+      if (!shouldSendPose(last, { x: playerState.x, z: playerState.z, f: playerState.facing }, now)) return;
       sendPos(now);
-    }, SEND_INTERVAL_MS);
+    }, CHECK_INTERVAL_MS);
   };
 
   start().catch((): void => {
