@@ -47,7 +47,7 @@ const WORLD_LIMIT = 200;
  * 받은 위치를 이만큼(ms) 늦게 그림 — 위치는 1초마다 오므로(Ably 무료 한도 때문에 느리게 보냄), 바로 그리면 도착할 때마다 순간이동했다 멈추는 "뿅뿅"으로 보인다.
  * 조금 과거를 그리면 늘 앞뒤 두 위치가 있어 그 사이를 일정한 속도로 이어 그릴 수 있다. (보내는 간격 + 통신 흔들림 여유 — 보내는 간격을 바꾸면 이 값도 같이 본다)
  */
-export const INTERP_DELAY_MS = 1200;
+export const INTERP_DELAY_MS = 1500;
 /** 이 거리(m)보다 멀리 떨어진 두 위치 사이는 이어 그리지 않고 바로 옮김 (끊겼다 돌아왔을 때 벽·강을 가로지르지 않게) */
 const SNAP_DISTANCE = 6;
 /** 보관하는 위치 개수 */
@@ -86,6 +86,16 @@ function angleDiff(from: number, to: number): number {
   return d;
 }
 
+function far(p: PoseSnapshot, q: PoseSnapshot): boolean {
+  return Math.hypot(q.x - p.x, q.z - p.z) > SNAP_DISTANCE;
+}
+
+function hermiteWeights(k: number): { h00: number; h10: number; h01: number; h11: number } {
+  const k2 = k * k;
+  const k3 = k2 * k;
+  return { h00: 2 * k3 - 3 * k2 + 1, h10: k3 - 2 * k2 + k, h01: -2 * k3 + 3 * k2, h11: k3 - k2 };
+}
+
 /** 지금 시각 now(ms)에 그릴 위치 — 이미 받은 위치들 중 (now − 지연) 시각 앞뒤 두 값 사이를 이음 */
 export function poseAt(snaps: readonly PoseSnapshot[], now: number): PeerPose | null {
   const first = snaps[0];
@@ -100,7 +110,16 @@ export function poseAt(snaps: readonly PoseSnapshot[], now: number): PeerPose | 
     if (!a || !b || t < a.at) continue;
     if (Math.hypot(b.x - a.x, b.z - a.z) > SNAP_DISTANCE) return b;
     const k = (t - a.at) / Math.max(1, b.at - a.at);
-    return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, facing: a.facing + angleDiff(a.facing, b.facing) * k };
+    const before = snaps[i - 2];
+    const after = snaps[i + 1];
+    const h = hermiteWeights(k);
+    const dt = Math.max(1, b.at - a.at);
+    const tan = (axis: "x" | "z", from: PoseSnapshot, to: PoseSnapshot): number => (to[axis] - from[axis]) / Math.max(1, to.at - from.at);
+    // 두 위치 사이 속도를 앞뒤 위치로 맞춰 꺾이는 곳에서도 속도가 끊기지 않게 곡선으로 이음 (직선으로만 이으면 1초마다 속도가 바뀌어 끊겨 보임)
+    const ma = (axis: "x" | "z"): number => (before && !far(before, a) ? tan(axis, before, b) : tan(axis, a, b));
+    const mb = (axis: "x" | "z"): number => (after && !far(b, after) ? tan(axis, a, after) : tan(axis, a, b));
+    const at = (axis: "x" | "z"): number => h.h00 * a[axis] + h.h10 * dt * ma(axis) + h.h01 * b[axis] + h.h11 * dt * mb(axis);
+    return { x: at("x"), z: at("z"), facing: a.facing + angleDiff(a.facing, b.facing) * k };
   }
   return last;
 }
