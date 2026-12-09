@@ -18,7 +18,7 @@ import {
   SPAWN_GROW_SECONDS,
   VILLAGE_RANGE,
   riverLanternPose,
-  riverSeedFor,
+  riverSeedsFor,
   riverSeedFromSign,
   type RiverLanternSeed,
   type RiverRange,
@@ -59,14 +59,17 @@ export default function RiverLanterns({ wishes }: { wishes: PublicWish[] }): Rea
 
   const items = useMemo((): RiverItem[] => {
     const seen = new Set<number>();
-    const all: RiverItem[] = [];
-    for (const item of [...extra, ...wishes.map((wish): RiverItem => ({ wish, seed: riverSeedFor(wish.id) }))]) {
+    const picked: { wish: PublicWish; extra?: RiverItem }[] = [];
+    const candidates: { wish: PublicWish; extra?: RiverItem }[] = [...extra.map((e) => ({ wish: e.wish, extra: e })), ...wishes.map((wish) => ({ wish }))];
+    for (const item of candidates) {
       const wish = edited.get(item.wish.id) ?? item.wish;
       if (wish.id <= 0 || seen.has(wish.id) || wish.place !== "river" || hidden.has(wish.id)) continue;
       seen.add(wish.id);
-      all.push({ wish, seed: item.seed, bornAt: item.bornAt });
+      picked.push({ wish, extra: item.extra });
     }
-    return all;
+    // 등불끼리 겹치지 않게 자리를 한꺼번에 정한다 (방금 띄운 내 등불은 팻말 앞 출발 자리를 그대로)
+    const seeds = riverSeedsFor(picked.map((p) => p.wish.id));
+    return picked.map(({ wish, extra: mine }): RiverItem => ({ wish, seed: mine?.seed ?? seeds.get(wish.id) ?? { fraction: 0, lateral: 0, phase: 0 }, bornAt: mine?.bornAt }));
   }, [wishes, extra, hidden, edited]);
 
   const bodies = useRef<InstancedMesh>(null);
