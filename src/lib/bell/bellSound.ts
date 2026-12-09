@@ -5,7 +5,8 @@ import { isMusicOn } from "../sound/bgm";
 
 const SRC = "/sounds/bell.mp3";
 const POOL_SIZE = 4;
-const UNLOCK_EVENTS = ["pointerdown", "touchend", "keydown"] as const;
+// 터치는 손을 뗄 때(pointerup·touchend·click)부터 "사용자가 눌렀다"로 쳐 준다 — pointerdown 은 아이폰·터치에서 인정 안 됨
+const UNLOCK_EVENTS = ["pointerup", "touchend", "click", "keydown"] as const;
 
 let pool: HTMLAudioElement[] | null = null;
 let next = 0;
@@ -29,31 +30,38 @@ export function preloadBell(): void {
   getPool().forEach((audio): void => audio.load());
 }
 
-function unlock(): void {
-  for (const audio of getPool()) {
-    const token = playTokens.get(audio) ?? 0;
-    audio.muted = true;
-    audio
-      .play()
-      .then((): void => {
-        if ((playTokens.get(audio) ?? 0) !== token) return; // 그새 진짜로 재생됨
-        audio.pause();
-        audio.currentTime = 0;
-        audio.muted = false;
-      })
-      .catch((): void => {
-        audio.muted = false;
-      });
-  }
+/** 풀어 보기. 하나라도 재생에 성공하면 true — 못 풀었으면 다음 터치 때 다시 시도 */
+function unlock(): Promise<boolean> {
+  return Promise.all(
+    getPool().map((audio): Promise<boolean> => {
+      const token = playTokens.get(audio) ?? 0;
+      audio.volume = 0; // 소리 없이 (아이폰은 음량을 무시하므로 아주 짧게 울릴 수 있음)
+      return audio
+        .play()
+        .then((): boolean => {
+          if ((playTokens.get(audio) ?? 0) === token) {
+            audio.pause();
+            audio.currentTime = 0;
+          }
+          return true;
+        })
+        .catch((): boolean => false);
+    }),
+  ).then((results): boolean => results.some(Boolean));
 }
 
-/** 첫 터치·키 입력 때 소리를 쓸 수 있게 풀어 둔다 (한 번만) */
+/** 소리를 쓸 수 있게 풀어 둔다 — 풀릴 때까지 터치·키 입력마다 시도 */
 export function installBellUnlock(): void {
   if (installed || typeof window === "undefined") return;
   installed = true;
+  let trying = false;
   const handler = (): void => {
-    UNLOCK_EVENTS.forEach((e): void => window.removeEventListener(e, handler, true));
-    unlock();
+    if (trying) return;
+    trying = true;
+    void unlock().then((ok): void => {
+      trying = false;
+      if (ok) UNLOCK_EVENTS.forEach((e): void => window.removeEventListener(e, handler, true));
+    });
   };
   UNLOCK_EVENTS.forEach((e): void => window.addEventListener(e, handler, true));
 }
@@ -67,7 +75,6 @@ export function playBell(volume: number = 0.85): void {
   if (!audio) return;
   next += 1;
   playTokens.set(audio, (playTokens.get(audio) ?? 0) + 1);
-  audio.muted = false;
   audio.volume = Math.min(1, Math.max(0, volume));
   audio.currentTime = 0;
   // 재생이 막혀도(무음 모드·권한) 화면 동작은 그대로
