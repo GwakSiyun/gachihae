@@ -1,6 +1,9 @@
 // 마을 실시간 연결 (Ably) — 내 위치를 보내고 다른 사람 위치·이름을 받는다. 브라우저 전용.
 // 접속 토큰은 /api/ably-token 에서 받는다(비밀 키는 서버에만). 토큰을 못 받으면(키 미설정·오프라인) 조용히 혼자 있는 마을로 둔다.
 import type { Message, PresenceMessage, PubSubClient, RealtimeChannel } from "@ably/pubsub-device";
+import { BELL_PLACE } from "@/components/scene/village/places";
+import { bellVolumeFor, emitBellStrike, setBellSender, shouldPlayRemoteBell } from "../bell/bellStrike";
+import { playBell } from "../bell/bellSound";
 import { setEmoteSender } from "../emotes/emoteState";
 import { parseEmote } from "../emotes/emotes";
 import { playerState } from "../player/playerState";
@@ -67,7 +70,20 @@ export function connectVillage(profile: PlayerProfile): () => void {
       if (emote) applyEmote(m.clientId, emote);
     };
 
+    // 남이 종을 쳤을 때 — 종이 움직이고, 내 위치에서 종까지 거리만큼 작게 소리 (너무 자주 오면 소리는 건너뜀)
+    let lastBellSoundAt: number | null = null;
+    const onBell = (m: Message): void => {
+      if (!m.clientId || m.clientId === selfId()) return;
+      emitBellStrike();
+      const now = Date.now();
+      if (!shouldPlayRemoteBell(lastBellSoundAt, now)) return;
+      lastBellSoundAt = now;
+      const distance = Math.hypot(playerState.x - BELL_PLACE.center[0], playerState.z - BELL_PLACE.center[1]);
+      playBell(bellVolumeFor(distance));
+    };
+
     await channel.subscribe("pos", onPos);
+    await channel.subscribe("bell", onBell);
     await channel.subscribe("emote", onEmote);
     await channel.presence.subscribe(onPresence);
     if (closed) return;
@@ -77,6 +93,10 @@ export function connectVillage(profile: PlayerProfile): () => void {
 
     setEmoteSender((id): void => {
       if (channel.state === "attached") void channel.publish("emote", { e: id });
+    });
+
+    setBellSender((): void => {
+      if (channel.state === "attached") void channel.publish("bell", {});
     });
 
     timer = setInterval((): void => {
@@ -97,6 +117,7 @@ export function connectVillage(profile: PlayerProfile): () => void {
     closed = true;
     if (timer) clearInterval(timer);
     setEmoteSender(null);
+    setBellSender(null);
     clearPeers();
     try {
       client?.close();

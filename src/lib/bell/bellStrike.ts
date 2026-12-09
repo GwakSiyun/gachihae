@@ -50,3 +50,38 @@ export function onBellStrike(handler: () => void): () => void {
   window.addEventListener(EVENT, handler);
   return (): void => window.removeEventListener(EVENT, handler);
 }
+
+// 다른 사람이 친 종 — 가까울수록 크게, 멀수록 작게 (소리 폭주 방지: 너무 자주 오면 건너뜀)
+/** 이 거리(m) 안이면 최대 음량 */
+export const BELL_FULL_VOLUME_RADIUS = 14;
+/** 이 거리(m) 밖이면 최소 음량 */
+export const BELL_FAR_RADIUS = 90;
+export const BELL_MIN_VOLUME = 0.12;
+export const BELL_MAX_VOLUME = 0.85;
+/** 남이 친 소리를 이 간격(ms)보다 자주 내지 않음 — 자정에 다 같이 쳐도 소리가 뭉개지지 않게 */
+export const REMOTE_BELL_SOUND_MIN_MS = 800;
+
+/** 종과 내 거리(m)에 따른 음량 (0~1) */
+export function bellVolumeFor(distance: number): number {
+  if (!Number.isFinite(distance) || distance >= BELL_FAR_RADIUS) return BELL_MIN_VOLUME;
+  if (distance <= BELL_FULL_VOLUME_RADIUS) return BELL_MAX_VOLUME;
+  const t = (distance - BELL_FULL_VOLUME_RADIUS) / (BELL_FAR_RADIUS - BELL_FULL_VOLUME_RADIUS);
+  return BELL_MAX_VOLUME + (BELL_MIN_VOLUME - BELL_MAX_VOLUME) * t;
+}
+
+/** 남이 친 소리를 지금 낼지 (직전에 낸 시각 기준) */
+export function shouldPlayRemoteBell(lastSoundAt: number | null, now: number): boolean {
+  return lastSoundAt === null || now - lastSoundAt >= REMOTE_BELL_SOUND_MIN_MS;
+}
+
+// 내가 종을 쳤을 때 다른 사람에게 알리는 함수 (실시간 연결이 켜지면 등록, emoteState 와 같은 방식)
+let bellSender: (() => void) | null = null;
+
+export function setBellSender(fn: (() => void) | null): void {
+  bellSender = fn;
+}
+
+/** 내가 친 걸 다른 사람에게 알림 (연결이 없으면 아무 일 없음) */
+export function sendBellStrike(): void {
+  bellSender?.();
+}
