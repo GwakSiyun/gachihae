@@ -49,6 +49,21 @@ describe("부드럽게 이어 그리기", () => {
     for (const d of steps) expect(d).toBeCloseTo(0.15, 6);
   });
 
+  it("위치를 1초마다 받아도 위치를 받는 순간 속도가 확 바뀌지 않는다 (꺾이는 길)", () => {
+    // 오른쪽으로 걷다가 앞(+z)으로 꺾는 길 — 직선으로만 이으면 위치를 받는 순간 속도 방향이 갑자기 바뀜
+    const snaps = [snap(0, 0, 0), snap(1000, 3, 0), snap(2000, 6, 0), snap(3000, 6, 3), snap(4000, 6, 6)];
+    const speedAt = (ms: number): number => {
+      const a = poseAt(snaps, INTERP_DELAY_MS + ms - 10);
+      const b = poseAt(snaps, INTERP_DELAY_MS + ms + 10);
+      return Math.hypot((b?.x ?? 0) - (a?.x ?? 0), (b?.z ?? 0) - (a?.z ?? 0)) / 0.02;
+    };
+    // 꺾이는 점(2000ms) 앞뒤 속도 차이가 작다
+    expect(Math.abs(speedAt(1990) - speedAt(2010))).toBeLessThan(0.3);
+    // 시작·끝 위치는 정확히 지난다
+    expect(poseAt(snaps, INTERP_DELAY_MS + 2000)?.x).toBeCloseTo(6, 6);
+    expect(poseAt(snaps, INTERP_DELAY_MS + 2000)?.z).toBeCloseTo(0, 6);
+  });
+
   it("새 위치가 아직 안 왔으면(멈춤·지연) 마지막 위치에 서 있음, 너무 오래된 때는 첫 위치", () => {
     const snaps = [snap(1000, 0), snap(1200, 1)];
     expect(poseAt(snaps, 5000)?.x).toBe(1);
