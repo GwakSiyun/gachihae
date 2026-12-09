@@ -5,7 +5,7 @@
 // 폰: 왼쪽 아래 조이스틱과 겹치지 않게 오른쪽 아래(오른손 엄지) / PC: 아래 가운데.
 // [종 치기]: 누른 순간 종소리(아이폰은 누른 순간에만 소리 가능) + 3D 종에 알림, 2초 쿨타임 동안 남은 초 표시.
 import { useEffect, useState } from "react";
-import { BELL_COOLDOWN_SECONDS, cooldownLeft, emitBellStrike } from "@/lib/bell/bellStrike";
+import { BELL_COOLDOWN_SECONDS, cooldownLeft, emitBellStrike, sendBellStrike } from "@/lib/bell/bellStrike";
 import { playBell, preloadBell } from "@/lib/bell/bellSound";
 import { emitCharmOpen } from "@/lib/charms/charmEvents";
 import { emitCookingOpen } from "@/lib/cooking/cookingEvents";
@@ -39,6 +39,7 @@ function BellButton(): React.ReactNode {
     if (cooldownLeft(lastStrike, now) > 0) return;
     playBell();
     emitBellStrike();
+    sendBellStrike();
     setLastStrike(now);
     setLeft(BELL_COOLDOWN_SECONDS);
   };

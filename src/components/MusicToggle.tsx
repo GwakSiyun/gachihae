@@ -1,6 +1,6 @@
 "use client";
 
-// 배경음악 켜기·끄기 — 오른쪽 위 [의견 보내기] 아래 음표 버튼. 처음 터치·클릭 때 음악이 시작됨 (lib/sound/bgm)
+// 소리 켜기·끄기(배경음악 + 종소리) — 오른쪽 위 [의견 보내기] 아래 음표 버튼. 처음 터치·클릭 때 음악이 시작됨 (lib/sound/bgm)
 import { useEffect, useSyncExternalStore } from "react";
 import { installMusic, isMusicOn, onMusicChange, setMusic } from "@/lib/sound/bgm";
 
@@ -15,7 +15,7 @@ export default function MusicToggle(): React.ReactNode {
         type="button"
         onClick={(): void => setMusic(!on)}
         aria-pressed={on}
-        aria-label={on ? "배경음악 끄기" : "배경음악 켜기"}
+        aria-label={on ? "소리 끄기" : "소리 켜기"}
         className="pointer-events-auto grid size-9 place-items-center rounded-full bg-black/30 text-ink ring-1 ring-white/15 backdrop-blur transition hover:bg-black/45"
       >
         <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
