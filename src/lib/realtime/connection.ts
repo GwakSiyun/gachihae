@@ -5,12 +5,12 @@ import { setEmoteSender } from "../emotes/emoteState";
 import { parseEmote } from "../emotes/emotes";
 import { playerState } from "../player/playerState";
 import type { PlayerProfile } from "../player/profile";
-import { shouldSendPose, type SentPose } from "./sendPolicy";
-import { applyEmote, applyPose, clearPeers, parsePeerProfile, parsePose, removePeer, upsertPeer } from "./peers";
+import { sendIntervalFor, shouldSendPose, type SentPose } from "./sendPolicy";
+import { applyEmote, applyPose, clearPeers, getPeerRoster, parsePeerProfile, parsePose, removePeer, upsertPeer } from "./peers";
 
 export const VILLAGE_CHANNEL = "village";
 /** 보낼지 살피는 간격(ms) — 실제 전송 간격은 sendPolicy 가 정한다(평소 1초, 꺾을 땐 바로) */
-const CHECK_INTERVAL_MS = 125;
+const CHECK_INTERVAL_MS = 50;
 /** 새로 들어온 사람에게 내 자리를 알려 주는 최소 간격 — 한꺼번에 여럿 들어와도 폭주하지 않게 */
 const JOIN_REPLY_MIN_MS = 500;
 
@@ -82,7 +82,9 @@ export function connectVillage(profile: PlayerProfile): () => void {
     timer = setInterval((): void => {
       if (channel.state !== "attached") return;
       const now = Date.now();
-      if (!shouldSendPose(last, { x: playerState.x, z: playerState.z, f: playerState.facing }, now)) return;
+      // 방에 사람이 많을수록 느리게 보냄 (사람 수 = 나 + 다른 사람들)
+      const interval = sendIntervalFor(getPeerRoster().length + 1);
+      if (!shouldSendPose(last, { x: playerState.x, z: playerState.z, f: playerState.facing }, now, interval)) return;
       sendPos(now);
     }, CHECK_INTERVAL_MS);
   };
