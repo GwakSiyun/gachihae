@@ -15,6 +15,8 @@ export interface PeerPose {
   x: number;
   z: number;
   facing: number;
+  /** 보낸 사람 기기 시계로 보낸 시각(ms) — 있으면 받은 시각 대신 이걸로 간격을 맞춤 (통신 흔들림 제거). 없는 옛 메시지는 받은 시각 */
+  sentAt?: number;
 }
 
 /** 위치를 받은 시각(ms)과 그 값 */
@@ -33,6 +35,8 @@ export interface Peer {
   speed: number;
   /** 최근에 받은 위치들(받은 시각 순) — 조금 과거 시각의 위치를 앞뒤 두 값 사이에서 이어 그림 */
   snaps: PoseSnapshot[];
+  /** 최근 (받은 시각 − 보낸 시각) 값들 — 가장 작은 값이 "통신이 가장 빨랐던 때"라 그걸 기준으로 보낸 시각을 내 시계로 옮긴다 */
+  offsets: number[];
   /** 마지막으로 받은 이모트 신호 (key 가 바뀌면 처음부터 다시) — 3D 가 매 프레임 읽음 */
   emote: EmoteSignal | null;
   /** 마지막 이모트를 받은 시각(ms) — 받는 쪽 도배 방지 */
@@ -52,17 +56,20 @@ export const INTERP_DELAY_MS = 1500;
 const SNAP_DISTANCE = 6;
 /** 보관하는 위치 개수 */
 const MAX_SNAPS = 12;
+/** 시계 차이를 재는 데 쓰는 최근 메시지 수 */
+const OFFSET_WINDOW = 30;
 /** 이만큼(m/s) 움직이면 걷기 1 */
 const FULL_WALK_SPEED = 3.2;
 
 export function parsePose(data: unknown): PeerPose | null {
   if (typeof data !== "object" || data === null) return null;
   const o = data as Record<string, unknown>;
-  const { x, z, f } = o;
+  const { x, z, f, t } = o;
   if (typeof x !== "number" || typeof z !== "number" || typeof f !== "number") return null;
   if (!Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(f)) return null;
   if (Math.abs(x) > WORLD_LIMIT || Math.abs(z) > WORLD_LIMIT) return null;
-  return { x, z, facing: f };
+  const sentAt = typeof t === "number" && Number.isFinite(t) && t > 0 ? t : undefined;
+  return sentAt === undefined ? { x, z, facing: f } : { x, z, facing: f, sentAt };
 }
 
 /** 이름이 길이·개인정보·금지어 검사에 걸리면 대신 보여 줄 이름 — 사람은 그대로 보이고 이름만 바뀜 */
@@ -156,14 +163,28 @@ export function upsertPeer(id: string, profile: PeerProfile): void {
     if (!same) notify();
     return;
   }
-  peers.set(id, { id, profile, x: 0, z: 0, facing: 0, speed: 0, snaps: [], emote: null, emoteAt: null, placed: false });
+  peers.set(id, { id, profile, x: 0, z: 0, facing: 0, speed: 0, snaps: [], offsets: [], emote: null, emoteAt: null, placed: false });
   notify();
+}
+
+/**
+ * 위치가 "언제 것"인지 내 시계로 정한다. 받은 시각을 그대로 쓰면 통신이 늦거나 몰려 도착할 때 간격이 들쭉날쭉해져 움직임이 울퉁불퉁하다.
+ * 보낸 시각(보낸 기기 시계)에 "가장 빨랐던 통신 시간"을 더하면 두 기기 시계가 달라도 간격은 보낸 그대로 고르다.
+ */
+export function stampPose(peer: Peer, sentAt: number | undefined, recvAt: number): number {
+  if (sentAt === undefined) return recvAt;
+  peer.offsets.push(recvAt - sentAt);
+  if (peer.offsets.length > OFFSET_WINDOW) peer.offsets.shift();
+  const stamped = sentAt + Math.min(...peer.offsets);
+  const last = peer.snaps[peer.snaps.length - 1];
+  // 시간은 거꾸로 가지 않게 (순서가 바뀌어 온 메시지)
+  return last && stamped <= last.at ? last.at + 1 : stamped;
 }
 
 export function applyPose(id: string, pose: PeerPose, now: number = Date.now()): void {
   const peer = peers.get(id);
   if (!peer) return; // 아직 누구인지 모르는 사람 — 이름(presence)이 오면 다음 위치부터 반영
-  peer.snaps.push({ ...pose, at: now });
+  peer.snaps.push({ ...pose, at: stampPose(peer, pose.sentAt, now) });
   if (peer.snaps.length > MAX_SNAPS) peer.snaps.shift();
   if (!peer.placed) {
     peer.x = pose.x;
