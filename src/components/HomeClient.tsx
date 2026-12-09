@@ -40,8 +40,8 @@ export default function HomeClient({ wishes, riverWishes }: { wishes: PublicWish
       <NewYearCountdown />
 
       <header className="pointer-events-none absolute left-0 top-0 pl-[max(env(safe-area-inset-left),1rem)] pt-[max(env(safe-area-inset-top),0.9rem)]">
-        <h1 className="text-xl font-bold tracking-tight drop-shadow">같이해맞이</h1>
-        <p className="mt-0.5 text-[11px] text-sub drop-shadow">새해 소원 등불 날리기 · 온라인 해맞이</p>
+        <h1 className="text-xl font-bold tracking-tight drop-shadow [text-shadow:0_1px_6px_rgba(0,0,0,0.5)]">같이해맞이</h1>
+        <p className="mt-0.5 text-[11px] text-sub drop-shadow [text-shadow:0_1px_5px_rgba(0,0,0,0.5)]">새해 소원 등불 날리기 · 온라인 해맞이</p>
         <MyWishes />
         <Minimap />
       </header>

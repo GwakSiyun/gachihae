@@ -11,9 +11,11 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  type MeshBasicMaterial,
   Vector3,
 } from "three";
 import { emitSceneStage } from "@/lib/sceneProgress";
+import { currentSunrise, smoothstep } from "@/lib/sunrise/sunrise";
 import PerfOverlay, {
   PerfProbe,
   type PerfOverlayHandle,
@@ -145,13 +147,23 @@ function Ridges(): React.ReactNode {
     () => makeRidge(190, 30, 5, 7, 19, "#dbd5f3", "#665c96"),
     [],
   );
+  // 낮엔 먼 산이 밤 색(어두운 라벤더)대로면 하늘과 안 맞아서, 해가 뜨는 만큼 푸르고 밝게 곱한다 (조명 없는 단색이라 색으로만)
+  const farMaterial = useRef<MeshBasicMaterial>(null);
+  const midMaterial = useRef<MeshBasicMaterial>(null);
+  const tint = useMemo(() => new Color(), []);
+  useFrame((): void => {
+    const day = smoothstep(0.3, 1, currentSunrise(Date.now()));
+    tint.setRGB(1 + 0.3 * day, 1 + 0.5 * day, 1 + 0.65 * day);
+    farMaterial.current?.color.copy(tint);
+    midMaterial.current?.color.copy(tint);
+  });
   return (
     <>
       <mesh geometry={ridgeFar} position={[0, 0, -92]}>
-        <meshBasicMaterial vertexColors />
+        <meshBasicMaterial ref={farMaterial} vertexColors />
       </mesh>
       <mesh geometry={ridgeMid} position={[0, 0, -74]}>
-        <meshBasicMaterial vertexColors />
+        <meshBasicMaterial ref={midMaterial} vertexColors />
       </mesh>
     </>
   );

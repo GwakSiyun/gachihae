@@ -5,7 +5,8 @@
 // 예전 AdditiveBlending 은 알파까지 1로 덮어써서, 배경이 투명한 화면(미리보기 — CSS 하늘)에선 사각형 판이 검은 네모로 보였다.
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AddEquation, Color, CustomBlending, OneFactor, ZeroFactor, type Mesh } from "three";
+import { currentSunrise } from "@/lib/sunrise/sunrise";
+import { AddEquation, Color, CustomBlending, OneFactor, ZeroFactor, type Mesh, type ShaderMaterial } from "three";
 
 const vertex = /* glsl */ `
   varying vec2 vUv;
@@ -34,14 +35,19 @@ interface GlowProps {
 
 export default function Glow({ position, size = 1.2, color = "#ff9e4d", strength = 0.8 }: GlowProps): React.ReactNode {
   const mesh = useRef<Mesh>(null);
+  const material = useRef<ShaderMaterial>(null);
   const uniforms = useMemo(() => ({ uColor: { value: new Color(color) }, uStrength: { value: strength } }), [color, strength]);
   useFrame(({ camera }): void => {
     mesh.current?.quaternion.copy(camera.quaternion);
+    // 낮엔 불빛 번짐이 밝은 하늘 아래서 뿌옇게 번져 보이니 해가 뜬 만큼 약하게
+    const u = material.current?.uniforms.uStrength;
+    if (u) u.value = strength * (1 - 0.65 * currentSunrise(Date.now()));
   });
   return (
     <mesh ref={mesh} position={[position[0], position[1], position[2]]} scale={size}>
       <planeGeometry args={[1, 1]} />
       <shaderMaterial
+        ref={material}
         vertexShader={vertex}
         fragmentShader={fragment}
         uniforms={uniforms}
