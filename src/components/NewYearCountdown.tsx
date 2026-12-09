@@ -61,8 +61,8 @@ export default function NewYearCountdown(): React.ReactNode {
 
   return (
     <div className="pointer-events-auto absolute left-1/2 top-4 -translate-x-1/2 select-none">
-      <div className="flex flex-col items-center rounded-4xl bg-black/10 px-7 py-1.5 backdrop-blur-md border border-white/10 text-white shadow-lg">
-        <span className="text-[11px] font-medium tracking-tight text-white/35 drop-shadow">
+      <div className="flex flex-col items-center rounded-4xl bg-black/30 px-7 py-1.5 backdrop-blur-md border border-white/10 text-white shadow-lg">
+        <span className="text-[11px] font-medium tracking-tight text-white/65 drop-shadow">
           2027 새해 카운트다운
         </span>
         <div className="mt-0.5">
