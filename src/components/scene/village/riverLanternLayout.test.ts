@@ -12,6 +12,10 @@ import {
   riverLanternPose,
   riverPointAt,
   riverSeedFor,
+  type RiverLanternSeed,
+  riverSeedsFor,
+  seedDistance,
+  MIN_LANTERN_GAP,
   riverSeedFromSign,
   sAtTime,
   timeToS,
@@ -124,5 +128,50 @@ describe("다리 밑은 빠르게", () => {
 
   it("시간 ↔ 위치 변환이 서로 맞음", () => {
     for (const s of [0, 3.3, RIVER_TOTAL / 2, RIVER_TOTAL - 0.2]) expect(sAtTime(timeToS(s))).toBeCloseTo(s, 2);
+  });
+});
+
+describe("등불끼리 겹치지 않게 자리 정하기", () => {
+  const range = VILLAGE_RANGE;
+  const loopMeters = range.end - range.start;
+
+  it("같은 소원들이면 늘 같은 자리", () => {
+    const ids = [3, 9, 12, 40];
+    expect([...riverSeedsFor(ids)]).toEqual([...riverSeedsFor([...ids].reverse())]);
+  });
+
+  it("소원이 많아도(50개) 거의 모든 쌍이 간격을 지킨다", () => {
+    const ids = Array.from({ length: 50 }, (_, i) => i + 1);
+    const seeds = riverSeedsFor(ids);
+    let tooClose = 0;
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = i + 1; j < ids.length; j++) {
+        const a = seeds.get(ids[i] as number);
+        const b = seeds.get(ids[j] as number);
+        if (a && b && seedDistance(a, b, loopMeters) < MIN_LANTERN_GAP * 0.8) tooClose += 1;
+      }
+    }
+    expect(tooClose).toBe(0);
+  });
+
+  it("무작위만 쓰면 겹치던 번호도 떨어뜨린다", () => {
+    // 번호별 무작위 자리만으로 가장 가까운 한 쌍을 찾고, 새 방식에서는 그 쌍이 멀어지는지 본다
+    const ids = Array.from({ length: 50 }, (_, i) => i + 1);
+    const closest = (get: (id: number) => RiverLanternSeed): number => {
+      let m = Infinity;
+      for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) m = Math.min(m, seedDistance(get(ids[i] as number), get(ids[j] as number), loopMeters));
+      return m;
+    };
+    const seeds = riverSeedsFor(ids);
+    const before = closest((id) => riverSeedFor(id));
+    const after = closest((id) => seeds.get(id) ?? riverSeedFor(id));
+    expect(after).toBeGreaterThan(before);
+    expect(after).toBeGreaterThanOrEqual(MIN_LANTERN_GAP * 0.8);
+  });
+
+  it("새 소원(가장 큰 번호)이 생겨도 기존 등불 자리는 그대로", () => {
+    const before = riverSeedsFor([1, 2, 3, 4, 5]);
+    const after = riverSeedsFor([1, 2, 3, 4, 5, 6]);
+    for (const id of [1, 2, 3, 4, 5]) expect(after.get(id)).toEqual(before.get(id));
   });
 });

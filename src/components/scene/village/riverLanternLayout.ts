@@ -191,6 +191,51 @@ export function riverSeedFor(id: number): RiverLanternSeed {
   return { fraction: hash01(id, 11), lateral: hash01(id, 12) * 2 - 1, phase: hash01(id, 13) * Math.PI * 2 };
 }
 
+/** 등불끼리 이만큼(m)은 떨어지게 — 몸통이 약 0.3m 라 겹쳐 보이지 않는 거리 */
+export const MIN_LANTERN_GAP = 0.9;
+/** 자리를 못 찾으면 이 횟수만큼 다른 후보를 시도 */
+const SEED_TRIES = 24;
+/** 등불이 놓이는 폭 (riverLanternPose 의 옆 위치와 같은 식) */
+const LATERAL_METERS = (RIVER_WIDTH / 2) * 0.55;
+
+/** 두 등불 사이 거리(m) — 한 바퀴는 이어져 있으므로 가까운 쪽으로 잼 */
+export function seedDistance(a: RiverLanternSeed, b: RiverLanternSeed, loopMeters: number): number {
+  const df = Math.abs(a.fraction - b.fraction);
+  const along = Math.min(df, 1 - df) * loopMeters;
+  const across = Math.abs(a.lateral - b.lateral) * LATERAL_METERS;
+  return Math.hypot(along, across);
+}
+
+/**
+ * 여러 소원의 자리를 한꺼번에 정한다 — 번호별 무작위만으로는 두 등불이 같은 자리에 겹칠 수 있어서,
+ * 번호 순서대로 자리를 정하면서 앞서 정한 등불과 MIN_LANTERN_GAP 안에 들면 다른 자리를 다시 뽑는다.
+ * 번호가 작은 순서로 정하므로 새 소원(번호가 가장 큼)이 생겨도 기존 등불 자리는 안 바뀐다.
+ */
+export function riverSeedsFor(ids: readonly number[], range: RiverRange = VILLAGE_RANGE): Map<number, RiverLanternSeed> {
+  const loopMeters = Math.max(1, range.end - range.start);
+  const placed: RiverLanternSeed[] = [];
+  const out = new Map<number, RiverLanternSeed>();
+  for (const id of [...new Set(ids)].sort((a, b) => a - b)) {
+    let best: RiverLanternSeed = riverSeedFor(id);
+    let bestGap = -1;
+    for (let attempt = 0; attempt < SEED_TRIES; attempt += 1) {
+      const candidate: RiverLanternSeed =
+        attempt === 0
+          ? riverSeedFor(id)
+          : { fraction: hash01(id, 100 + attempt * 3), lateral: hash01(id, 101 + attempt * 3) * 2 - 1, phase: hash01(id, 13) * Math.PI * 2 };
+      const gap = placed.reduce((m, o) => Math.min(m, seedDistance(candidate, o, loopMeters)), Infinity);
+      if (gap > bestGap) {
+        best = candidate;
+        bestGap = gap;
+      }
+      if (gap >= MIN_LANTERN_GAP) break;
+    }
+    placed.push(best);
+    out.set(id, best);
+  }
+  return out;
+}
+
 export interface RiverLanternPose {
   x: number;
   y: number;
