@@ -8,6 +8,7 @@ import { setEmoteSender } from "../emotes/emoteState";
 import { parseEmote } from "../emotes/emotes";
 import { playerState } from "../player/playerState";
 import type { PlayerProfile } from "../player/profile";
+import { addConnection, clearConnections, dropConnection, followPose } from "./peerConnections";
 import { sendIntervalFor, shouldSendPose, type SentPose } from "./sendPolicy";
 import { applyEmote, applyPose, clearPeers, getPeerRoster, parsePeerProfile, parsePose, removePeer, upsertPeer } from "./peers";
 
@@ -52,16 +53,18 @@ export function connectVillage(profile: PlayerProfile): () => void {
         }
       }
       if (m.action === "leave" || m.action === "absent") {
-        removePeer(m.clientId);
+        // 같은 사람이 탭을 여러 개 열었으면 하나가 나가도 남아 있어야 함 — 마지막 연결이 나갈 때만 지움
+        if (dropConnection(m.clientId, m.connectionId)) removePeer(m.clientId);
         return;
       }
+      addConnection(m.clientId, m.connectionId);
       const parsed = parsePeerProfile(m.data);
       if (parsed) upsertPeer(m.clientId, parsed);
     };
     const onPos = (m: Message): void => {
       if (!m.clientId || m.clientId === selfId()) return;
       const pose = parsePose(m.data);
-      if (pose) applyPose(m.clientId, pose);
+      if (pose && followPose(m.clientId, m.connectionId ?? "", pose)) applyPose(m.clientId, pose);
     };
 
     const onEmote = (m: Message): void => {
@@ -119,6 +122,7 @@ export function connectVillage(profile: PlayerProfile): () => void {
     setEmoteSender(null);
     setBellSender(null);
     clearPeers();
+    clearConnections();
     try {
       client?.close();
     } catch {
