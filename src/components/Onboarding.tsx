@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NICKNAME_MAX, NICKNAME_MIN } from '@/lib/player/profile';
 import { NICKNAME_REJECT_MESSAGES, checkNickname } from '@/lib/wishes/moderation';
 import { pickNickname } from '@/lib/wishes/nickname';
@@ -21,6 +21,51 @@ function onResize(cb: () => void): () => void {
   return (): void => window.removeEventListener('resize', cb);
 }
 
+/** 닉네임 칸 아래로 남길 여백(px) — 안내 문구와 아이폰 키보드 위 도구 막대까지 */
+const KEYBOARD_GAP = 90;
+/** 보이는 화면이 이만큼(px) 넘게 줄면 키보드가 올라온 것으로 봄 */
+const KEYBOARD_MIN = 120;
+
+/**
+ * 폰 키보드가 닉네임 칸을 가리면 카드를 그만큼 위로 올린다.
+ * 아이폰은 키보드가 올라와도 페이지 크기를 줄이지 않고 위에 덮어서, 보이는 영역(visualViewport)을 직접 재야 한다.
+ */
+function useKeyboardLift(
+  screen: React.RefObject<HTMLDivElement | null>,
+  card: React.RefObject<HTMLDivElement | null>,
+  input: React.RefObject<HTMLInputElement | null>,
+): number {
+  const [lift, setLift] = useState<number>(0);
+  useEffect((): (() => void) | undefined => {
+    const view = window.visualViewport;
+    const field = input.current;
+    if (!view || !field) return undefined;
+    const update = (): void => {
+      const outer = screen.current;
+      const moving = card.current;
+      if (!outer || !moving || document.activeElement !== field || window.innerHeight - view.height < KEYBOARD_MIN) {
+        setLift(0);
+        return;
+      }
+      // 올리기 전 자리 기준으로 계산 (이미 올린 만큼은 빠지도록 — 카드 안에서의 거리만 잼)
+      const inside = field.getBoundingClientRect().bottom - moving.getBoundingClientRect().top;
+      const bottom = outer.getBoundingClientRect().top + moving.offsetTop + inside;
+      setLift(Math.max(0, Math.round(bottom + KEYBOARD_GAP - (view.offsetTop + view.height))));
+    };
+    view.addEventListener('resize', update);
+    view.addEventListener('scroll', update);
+    field.addEventListener('focus', update);
+    field.addEventListener('blur', update);
+    return (): void => {
+      view.removeEventListener('resize', update);
+      view.removeEventListener('scroll', update);
+      field.removeEventListener('focus', update);
+      field.removeEventListener('blur', update);
+    };
+  }, [screen, card, input]);
+  return lift;
+}
+
 export default function Onboarding({
   onComplete,
 }: OnboardingProps): React.ReactNode {
@@ -31,6 +76,9 @@ export default function Onboarding({
   );
   const scale = useSyncExternalStore(onResize, fitScale, (): number => 1);
   const inputRef = useRef<HTMLInputElement>(null);
+  const screenRef = useRef<HTMLDivElement>(null);
+  const liftRef = useRef<HTMLDivElement>(null);
+  const lift = useKeyboardLift(screenRef, liftRef, inputRef);
   const length = nickname.trim().length;
   // 2~10자 + 개인정보·금지어 검사 — 소원 서버와 같은 규칙 (다른 사람 화면에도 이 이름이 보임)
   const check = checkNickname(nickname);
@@ -47,7 +95,13 @@ export default function Onboarding({
   };
 
   return (
-    <div className="sky-fallback absolute inset-0 z-40 flex items-center justify-center px-6">
+    <div ref={screenRef} className="sky-fallback absolute inset-0 z-40 flex items-center justify-center px-6">
+      {/* 키보드가 올라오면 카드를 위로 */}
+      <div
+        ref={liftRef}
+        className="flex w-full justify-center transition-transform duration-200"
+        style={{ transform: `translateY(-${lift}px)` }}
+      >
       {/* 화면 크기에 맞춰 카드 전체를 늘리고 줄임 (기준 카드 460×800, 0.7~1.1배) */}
       <div
         className="w-full max-w-sm rounded-3xl bg-white/10 px-8 pt-8 pb-2 backdrop-blur-md shadow-xl border border-white/20"
@@ -148,6 +202,7 @@ export default function Onboarding({
             한복 색은 무작위예요
           </h2>
         </div>
+      </div>
       </div>
     </div>
   );
