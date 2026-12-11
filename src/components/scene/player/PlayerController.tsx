@@ -18,6 +18,7 @@ import { hanbokColorById } from "../character/characterLook";
 import { useProfile } from "@/lib/player/profile";
 import { cameraFovFor } from "../village/camera";
 import { moveCharacter, spawnPosition, type WalkPosition } from "../village/walkable";
+import { KEEP_SOLID, applySeeThrough, updateSeeThrough } from "./seeThrough";
 import {
   FOLLOW,
   TURN_SPEED,
@@ -34,6 +35,8 @@ import {
 
 /** [먹기] 뒤 먹는 동작을 보여 주는 시간(ms) */
 const EAT_MS = 4000;
+/** 투명 처리를 새로 붙일 사물이 있는지 살피는 간격(프레임) */
+const SEE_THROUGH_EVERY = 60;
 
 /** 캐릭터 크기 배율 */
 export const PLAYER_SCALE = 1.35;
@@ -54,6 +57,7 @@ export default function PlayerController(): React.ReactNode {
   /** 캐릭터에서 카메라까지 거리 — 휠·두 손가락으로 바뀜 */
   const distance = useRef<number>(FOLLOW.distance);
   const speed = useRef<number>(0);
+  const frame = useRef<number>(0);
   const keys = useRef<Set<string>>(new Set());
   const look = useRef<Vector3>(new Vector3());
   const placed = useRef<boolean>(false);
@@ -154,7 +158,7 @@ export default function PlayerController(): React.ReactNode {
     };
   }, [gl]);
 
-  useFrame(({ camera, size }, rawDelta): void => {
+  useFrame(({ camera, size, scene, gl: renderer }, rawDelta): void => {
     const dt = Math.min(0.05, rawDelta); // 탭을 오래 비웠다 돌아와도 한 번에 멀리 가지 않게
     // 화각은 화면 비율에 맞춤 (세로 폰에서도 옆이 잘리지 않게)
     if ("fov" in camera) {
@@ -217,10 +221,16 @@ export default function PlayerController(): React.ReactNode {
     }
     look.current.set(target[0], target[1], target[2]);
     camera.lookAt(look.current);
+
+    // 지붕·종에 가려지면 그 사물을 캐릭터 둘레만 투명하게
+    if (frame.current % SEE_THROUGH_EVERY === 0) applySeeThrough(scene);
+    frame.current += 1;
+    camera.updateMatrixWorld();
+    updateSeeThrough(camera, (t) => renderer.getDrawingBufferSize(t), { x: p.x, y: shownY.current, z: p.z });
   });
 
   return (
-    <group ref={body}>
+    <group ref={body} userData={KEEP_SOLID}>
       {/* 마을(보신각·석등)에 비해 작아 보여서 1.35배 (키 약 1.55m) */}
       <group scale={PLAYER_SCALE}>
         {/* 온보딩에서 고른 성별 · 처음 랜덤으로 정해진 한복 색 (정하기 전엔 남자·첫 색) */}
