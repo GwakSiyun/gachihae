@@ -125,3 +125,28 @@ export function zoomByPinch(
   if (previousGap <= 0 || gap <= 0) return distance;
   return clampDistance(distance * (previousGap / gap));
 }
+
+/** 가려졌을 때 카메라가 가장 가까이 올 수 있는 거리 (m) — 이보다 붙으면 캐릭터 머리만 가득 참 */
+export const OCCLUDED_MIN_DISTANCE = 0.9;
+/** 가리는 것에서 이만큼(m) 앞에 카메라를 둠 */
+const OCCLUDER_GAP = 0.3;
+
+/**
+ * 가림이 있을 때 카메라 거리. hits: 캐릭터(머리·몸통)에서 카메라 쪽으로 쏜 선이 처음 부딪힌 거리 (안 부딪히면 null).
+ * 머리와 몸통이 모두 막혔을 때만 당긴다 — 난간 기둥·등 줄처럼 가는 것 하나에 화면이 들썩이지 않게.
+ */
+export function occludedDistance(wanted: number, hits: readonly (number | null)[]): number {
+  let nearest = wanted;
+  for (const hit of hits) {
+    if (hit === null || hit >= wanted) return wanted;
+    nearest = Math.min(nearest, hit);
+  }
+  if (hits.length === 0) return wanted;
+  return Math.min(wanted, Math.max(OCCLUDED_MIN_DISTANCE, nearest - OCCLUDER_GAP));
+}
+
+/** 거리를 목표 쪽으로 — 가려지면 빨리 당기고, 트이면 천천히 돌아감 */
+export function easeDistance(current: number, goal: number, dt: number): number {
+  const rate = goal < current ? 14 : 4;
+  return current + (goal - current) * (1 - Math.exp(-rate * dt));
+}

@@ -9,6 +9,7 @@ import { getPeer, getPeerRoster, getServerPeerRoster, stepPeer, subscribePeers, 
 import Character from "../character/Character";
 import { hanbokColorById } from "../character/characterLook";
 import { walkHeight } from "../village/walkable";
+import { NO_OCCLUDE } from "./cameraOcclusion";
 import { PLAYER_SCALE } from "./PlayerController";
 
 /** 한꺼번에 그리는 최대 인원 — 넘치면 먼저 들어온 사람부터 */
@@ -77,7 +78,7 @@ function RemotePlayer({ peer }: { peer: Peer }): React.ReactNode {
   });
 
   return (
-    <group ref={body} visible={false}>
+    <group ref={body} visible={false} userData={NO_OCCLUDE}>
       <group scale={PLAYER_SCALE}>
         <Character gender={peer.profile.gender} color={hanbokColorById(peer.profile.colorId)} speedRef={speed} emoteRef={emote} />
       </group>

@@ -7,7 +7,7 @@
 // 매 프레임 바뀌는 값(위치·각도·빠르기)은 ref 로만 — 다시 그리기 없음.
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
-import { Vector3, type Group } from "three";
+import { Vector3, type Group, type Mesh } from "three";
 import { selfEmote } from "@/lib/emotes/emoteState";
 import { onCookingEat, type EatFoodId } from "@/lib/cooking/cookingEvents";
 import { joystickInput } from "@/lib/player/joystickInput";
@@ -18,11 +18,13 @@ import { hanbokColorById } from "../character/characterLook";
 import { useProfile } from "@/lib/player/profile";
 import { cameraFovFor } from "../village/camera";
 import { moveCharacter, spawnPosition, type WalkPosition } from "../village/walkable";
+import { NO_OCCLUDE, collectOccluders, visibleDistance } from "./cameraOcclusion";
 import {
   FOLLOW,
   TURN_SPEED,
   WALK_SPEED,
   clampPitch,
+  easeDistance,
   keyboardVector,
   moveVector,
   orbitPosition,
@@ -34,6 +36,10 @@ import {
 
 /** [먹기] 뒤 먹는 동작을 보여 주는 시간(ms) */
 const EAT_MS = 4000;
+/** 가림 확인 간격(프레임) — 매 프레임 하지 않아도 충분 */
+const OCCLUSION_EVERY = 4;
+/** 가릴 수 있는 물체 목록을 새로 모으는 간격(프레임) */
+const OCCLUDERS_REFRESH = 120;
 
 /** 캐릭터 크기 배율 */
 export const PLAYER_SCALE = 1.35;
@@ -54,6 +60,11 @@ export default function PlayerController(): React.ReactNode {
   /** 캐릭터에서 카메라까지 거리 — 휠·두 손가락으로 바뀜 */
   const distance = useRef<number>(FOLLOW.distance);
   const speed = useRef<number>(0);
+  // 가림 — 지붕·들보·종에 캐릭터가 가려지면 카메라를 그 앞으로 당김
+  const occluders = useRef<Mesh[]>([]);
+  const allowed = useRef<number>(FOLLOW.maxDistance);
+  const shownDistance = useRef<number>(FOLLOW.distance);
+  const frame = useRef<number>(0);
   const keys = useRef<Set<string>>(new Set());
   const look = useRef<Vector3>(new Vector3());
   const placed = useRef<boolean>(false);
@@ -154,7 +165,7 @@ export default function PlayerController(): React.ReactNode {
     };
   }, [gl]);
 
-  useFrame(({ camera, size }, rawDelta): void => {
+  useFrame(({ camera, size, scene }, rawDelta): void => {
     const dt = Math.min(0.05, rawDelta); // 탭을 오래 비웠다 돌아와도 한 번에 멀리 가지 않게
     // 화각은 화면 비율에 맞춤 (세로 폰에서도 옆이 잘리지 않게)
     if ("fov" in camera) {
@@ -203,7 +214,13 @@ export default function PlayerController(): React.ReactNode {
 
     // 카메라: 캐릭터 둘레 궤도 위치로 부드럽게 따라감
     const target: [number, number, number] = [p.x, shownY.current + FOLLOW.lookHeight, p.z];
-    const [cx, cy, cz] = orbitPosition(target, yaw.current, pitch.current, distance.current, shownY.current);
+    if (frame.current % OCCLUDERS_REFRESH === 0) occluders.current = collectOccluders(scene);
+    if (frame.current % OCCLUSION_EVERY === 0) {
+      allowed.current = visibleDistance(occluders.current, target, yaw.current, pitch.current, distance.current, shownY.current);
+    }
+    frame.current += 1;
+    shownDistance.current = easeDistance(shownDistance.current, Math.min(distance.current, allowed.current), dt);
+    const [cx, cy, cz] = orbitPosition(target, yaw.current, pitch.current, shownDistance.current, shownY.current);
     if (!placed.current) {
       camera.position.set(cx, cy, cz);
       placed.current = true;
@@ -220,7 +237,7 @@ export default function PlayerController(): React.ReactNode {
   });
 
   return (
-    <group ref={body}>
+    <group ref={body} userData={NO_OCCLUDE}>
       {/* 마을(보신각·석등)에 비해 작아 보여서 1.35배 (키 약 1.55m) */}
       <group scale={PLAYER_SCALE}>
         {/* 온보딩에서 고른 성별 · 처음 랜덤으로 정해진 한복 색 (정하기 전엔 남자·첫 색) */}

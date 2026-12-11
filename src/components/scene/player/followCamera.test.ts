@@ -1,3 +1,4 @@
+import { OCCLUDED_MIN_DISTANCE, easeDistance, occludedDistance } from "./followCamera";
 import { describe, expect, it } from "vitest";
 import {
   FOLLOW,
@@ -90,5 +91,28 @@ describe("확대·축소", () => {
     expect(zoomByPinch(6, 100, 200)).toBeCloseTo(3, 6);
     expect(zoomByPinch(6, 200, 100)).toBeCloseTo(12, 6);
     expect(zoomByPinch(6, 0, 100)).toBe(6);
+  });
+});
+
+describe("가려졌을 때 카메라 당기기", () => {
+  it("머리·몸통이 모두 막히면 가리는 것 앞으로", () => {
+    const d = occludedDistance(6, [3, 3.5]);
+    expect(d).toBeLessThan(3);
+    expect(d).toBeGreaterThan(2);
+  });
+
+  it("하나만 막히면(가는 기둥·줄) 그대로", () => {
+    expect(occludedDistance(6, [3, null])).toBe(6);
+    expect(occludedDistance(6, [null, null])).toBe(6);
+  });
+
+  it("아무리 가까워도 최소 거리는 지킴", () => {
+    expect(occludedDistance(6, [0.2, 0.3])).toBe(OCCLUDED_MIN_DISTANCE);
+  });
+
+  it("당길 때는 빠르게, 돌아갈 때는 천천히", () => {
+    const pulledIn = 6 - easeDistance(6, 2, 0.1);
+    const backOut = easeDistance(2, 6, 0.1) - 2;
+    expect(pulledIn).toBeGreaterThan(backOut);
   });
 });
