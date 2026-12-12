@@ -78,7 +78,7 @@ export async function listVisibleWishes(place: LanternPlace = "sky", room: strin
   cacheTag(WISHES_CACHE_TAG);
   if (!hasWishesDb()) return [];
   const rows = (await db()`
-    select id, message, nickname, color, place, created_at
+    select id, case when is_public then message else null end as message, nickname, color, place, created_at
     from wishes
     where room = ${room} and place = ${place} and hidden_at is null and deleted_at is null
     order by created_at desc
@@ -181,7 +181,7 @@ export async function reportWish(wishId: number, reporterHash: string): Promise<
 /** 관리자 목록 — 신고 많은 순 → 최근 순, 숨긴 것도 포함 (최근 200개). 비공개 글도 운영 확인용으로 글까지 가져옴 (화면엔 '비공개' 표시) */
 export async function listAdminWishes(): Promise<AdminWish[]> {
   const rows = (await db()`
-    select id, case when is_public then message else null end as message, nickname, color, is_public,
+    select id, message, nickname, color, is_public,
            report_count, hidden_reason, deleted_at is not null as deleted, created_at
     from wishes
     order by report_count desc, created_at desc
