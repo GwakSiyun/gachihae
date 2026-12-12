@@ -27,7 +27,7 @@ export interface MyWish {
   createdAt: string;
 }
 
-/** 관리자 화면용 — 공개 소원만 글을 보여 줌 (비공개 글은 관리자에게도 안 보임: "글은 나만 볼 수 있어요" 약속) */
+/** 관리자 화면용 — 비공개 소원도 글을 보여 줌 (운영 확인용 — 입력 화면에서 "나와 운영자만 볼 수 있어요"라고 미리 알림) */
 export interface AdminWish {
   id: number;
   message: string | null;

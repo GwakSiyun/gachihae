@@ -122,7 +122,7 @@ export default function WishCard(): React.ReactNode {
         </div>
 
         {text === null ? (
-          <p className="rounded-2xl bg-white/5 px-4 py-4 text-sm text-sub">비공개 소원이에요. 글은 쓴 사람만 볼 수 있어요.</p>
+          <p className="rounded-2xl bg-white/5 px-4 py-4 text-sm text-sub">비공개 소원이에요. 글은 쓴 사람과 운영자만 볼 수 있어요.</p>
         ) : (
           <div className="rounded-2xl bg-white/5 px-4 py-4">
             <p className="whitespace-pre-wrap break-words text-lg leading-relaxed">{text}</p>

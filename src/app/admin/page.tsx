@@ -33,13 +33,14 @@ function WishRow({ wish }: { wish: AdminWish }): React.ReactNode {
         <span>#{wish.id}</span>
         <span>{wish.nickname}</span>
         <span>{formatWishTime(wish.createdAt)}</span>
+        {!wish.isPublic && <span className="rounded-full bg-white/10 px-2 py-0.5 text-[#bcd4ff]">🔒 비공개</span>}
         {wish.reportCount > 0 && <span className="text-[#ffb3a8]">신고 {wish.reportCount}</span>}
         {hidden && wish.hiddenReason && <span className="text-[#ffd27a]">{HIDDEN_LABEL[wish.hiddenReason]}</span>}
         {wish.deletedByAuthor && <span className="text-[#ffd27a]">작성자 삭제(신고 이력으로 보관)</span>}
       </div>
       <div className="mt-2 flex items-start justify-between gap-3">
         <p className="min-w-0 flex-1 break-words">
-          {wish.message ?? <span className="text-sub">(비공개 — 글은 관리자에게도 안 보여요)</span>}
+          {wish.message ?? <span className="text-sub">(글 없음)</span>}
         </p>
         {!wish.deletedByAuthor && (
         <form action={hidden ? adminRestoreAction : adminHideAction}>

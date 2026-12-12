@@ -79,7 +79,7 @@ function WishForm({ place, onClose }: { place: WishPlace; onClose: () => void })
         <p className="text-lg font-bold">{state.wish.place === "river" ? "소원을 강에 띄웠어요" : "소원을 날렸어요"}</p>
         <p className="text-sm text-sub">
           {state.wish.nickname ? <>‘{state.wish.nickname}’ 이름으로 올렸어요.</> : null}
-          {state.wish.message === null ? " 비공개라 글은 나만 볼 수 있어요." : null}
+          {state.wish.message === null ? " 비공개라 글은 나와 운영자만 볼 수 있어요." : null}
         </p>
         <p className="text-xs text-sub">
           {state.wish.place === "river" ? "등불이 강가 팻말 앞에서 흘러가요…" : "등불이 소원등 광장에서 떠올라요…"}
@@ -157,7 +157,7 @@ function WishForm({ place, onClose }: { place: WishPlace; onClose: () => void })
           ))}
         </div>
         <p className="mt-1.5 text-xs text-sub">
-          {isPublic ? "등불과 글이 다른 사람 마을에도 보여요." : "등불은 보이지만 글은 나만 볼 수 있어요."}
+          {isPublic ? "등불과 글이 다른 사람 마을에도 보여요." : "등불은 보이지만 글은 나와 운영자만 볼 수 있어요."}
         </p>
       </fieldset>
 
